@@ -10468,18 +10468,24 @@ Deleting it would delete the repository itself, with all of its branches and sta
       </trans-unit>
       <trans-unit id="_deleteWorktreeCaption.Text">
         <source>Delete worktree</source>
+      </trans-unit>
+      <trans-unit id="_diffBaseToA.Text">
+        <source>BASE to A: </source>
         <target />
       </trans-unit>
       <trans-unit id="_deleteWorktreeConfirmation.Text">
         <source>Are you sure you want to delete the worktree at {0}?</source>
+      </trans-unit>
+      <trans-unit id="_diffBaseToB.Text">
+        <source>BASE to B: </source>
         <target />
       </trans-unit>
       <trans-unit id="_deleteWorktreeFailed.Text">
         <source>Failed to delete worktree: {0}</source>
         <target />
       </trans-unit>
-      <trans-unit id="_diffBaseWith.Text">
-        <source>Diff BASE with</source>
+      <trans-unit id="_diffCommonBase.Text">
+        <source>Common files A to B diff</source>
         <target />
       </trans-unit>
       <trans-unit id="_diffContent.Text">
@@ -10495,7 +10501,7 @@ Deleting it would delete the repository itself, with all of its branches and sta
         <target />
       </trans-unit>
       <trans-unit id="_diffWithParent.Text">
-        <source>Diff with A </source>
+        <source>Diff with A: </source>
         <target />
       </trans-unit>
       <trans-unit id="_directoryIsNotAValidRepository.Text">

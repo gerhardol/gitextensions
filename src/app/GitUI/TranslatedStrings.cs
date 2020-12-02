@@ -85,8 +85,10 @@ internal sealed class TranslatedStrings : Translate
     private readonly TranslationString _sortOrder = new("&Sort order");
 
     private readonly TranslationString _diffSelectedWithRememberedFile = new("&Diff with \"{0}\"");
-    private readonly TranslationString _diffWithParent = new("Diff with A ");
-    private readonly TranslationString _diffBaseWith = new("Diff BASE with");
+    private readonly TranslationString _diffWithParent = new("Diff with A: ");
+    private readonly TranslationString _diffBaseToA = new("BASE to A: ");
+    private readonly TranslationString _diffBaseToB = new("BASE to B: ");
+    private readonly TranslationString _diffCommonBase = new("Common files A to B diff");
     private readonly TranslationString _diffRange = new("Range diff");
     private readonly TranslationString _combinedDiff = new("Combined diff");
 
@@ -315,7 +317,9 @@ Copy error details to clipboard?");
 
     public static string DiffSelectedWithRememberedFile => _instance.Value._diffSelectedWithRememberedFile.Text;
     public static string DiffWithParent => _instance.Value._diffWithParent.Text;
-    public static string DiffBaseWith => _instance.Value._diffBaseWith.Text;
+    public static string DiffBaseToA => _instance.Value._diffBaseToA.Text;
+    public static string DiffBaseToB => _instance.Value._diffBaseToB.Text;
+    public static string DiffCommonBase => _instance.Value._diffCommonBase.Text;
     public static string DiffRange => _instance.Value._diffRange.Text;
     public static string CombinedDiff => _instance.Value._combinedDiff.Text;
     public static string ShowDiffForAllParentsText => _instance.Value._showDiffForAllParentsText.Text;
