@@ -12,15 +12,17 @@
     <Task>
       <Reference Include="$(PkgNETStandard_Library)\build\netstandard2.0\ref\System.Runtime.dll"/>
       <Reference Include="$(PkgNETStandard_Library)\build\netstandard2.0\ref\System.Xml.ReaderWriter.dll"/>
+      <!-- Needed when Visual Studio's .NET Framework MSBuild compiles this task -->
+      <Reference Include="$(PkgNETStandard_Library)\build\netstandard2.0\ref\System.Xml.dll"/>
       <Reference Include="Microsoft.Build"/>
       <Using Namespace="Microsoft.Build.Construction"/>
       <Using Namespace="Microsoft.Build.Evaluation"/>
       <Code Type="Fragment" Language="cs">
         <![CDATA[
-        var _solutionFile = SolutionFile.Parse(SolutionPath); 
+        var _solutionFile = SolutionFile.Parse(SolutionPath);
         Output = _solutionFile.ProjectsInOrder
             .Where(proj => proj.ProjectType == SolutionProjectType.KnownToBeMSBuildFormat)
-            .SelectMany(proj => 
+            .SelectMany(proj =>
                         {
                             var project = new Project(proj.AbsolutePath, null, null, new ProjectCollection());
                             project.SetGlobalProperty("Configuration", BuildConfiguration);

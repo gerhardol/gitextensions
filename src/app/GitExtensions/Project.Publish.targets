@@ -98,7 +98,7 @@
         <RuntimeConfigJsonFiles Include="$(AppPublishDir)\*.runtimeconfig.json"/>
       </ItemGroup>
   
-      <Exec Command="powershell.exe $(RepoRoot)\eng\Patch-RuntimeConfigJsonFiles.ps1 '@(RuntimeConfigJsonFiles)'" />
+      <!--<Exec Command="powershell.exe $(RepoRoot)\eng\Patch-RuntimeConfigJsonFiles.ps1 '@(RuntimeConfigJsonFiles)'" />-->
     </Target>
 
   <!--
@@ -200,7 +200,7 @@
     -->
   <Target Name="_CheckBundlesConsistent" AfterTargets="Publish" DependsOnTargets="_PublishTranslations;_DownloadPluginManager;_EnsureBundleContent;_CleanupBeforePack">
     <Exec
-        Command="powershell.exe .\setup\installer\Check-BundlesConsistent.ps1 '$(PublishDir)'"
+        Command="powershell.exe -NoProfile -ExecutionPolicy Bypass .\setup\installer\Check-BundlesConsistent.ps1 '$(PublishDir)'"
         WorkingDirectory="$(RepoRoot)"
         EchoOff="true"
         ConsoleToMsBuild="true"
@@ -244,11 +244,11 @@
     </PropertyGroup>
 
     <!-- Mark the package as "portable" -->
-    <XmlPoke XmlInputPath="$(_PublishAppConfigPath)"
+    <!-- <XmlPoke XmlInputPath="$(_PublishAppConfigPath)"
             Query="configuration/applicationSettings/GitCommands.Properties.Settings/setting[@name='IsPortable']/value" 
             Value="True"
             ContinueOnError="ErrorAndStop"
-          />
+          /> -->
 
     <ZipDirectory
             SourceDirectory="$(_PublishedPath)"

@@ -8,8 +8,10 @@
     <NoWarn>$(NoWarn);1573;1591;1712</NoWarn>
     <!-- URIs should not be hardcoded -->
     <NoWarn>$(NoWarn);S1075</NoWarn>
+    <!-- Disregard Nuget source warnings -->
+    <NoWarn>$(NoWarn);NU1903;NU1505;NU1507</NoWarn>
 
-    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
     <Nullable>enable</Nullable>
 
     <ImplicitUsings>enable</ImplicitUsings>
