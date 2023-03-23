@@ -307,11 +307,11 @@ public sealed partial class FormCommit : GitModuleForm
         SolveMergeconflicts.BackColor = OtherColors.MergeConflictsColor;
         SolveMergeconflicts.SetForeColorForBackColor();
 
-        if (AppSettings.DontConfirmAmend.Value)
-        {
-            ResetSoft.BackColor = OtherColors.AmendButtonForcedColor;
-            ResetSoft.SetForeColorForBackColor();
-        }
+        ////if (AppSettings.DontConfirmAmend.Value)
+        ////{
+        ////    ResetSoft.BackColor = OtherColors.AmendButtonForcedColor;
+        ////    ResetSoft.SetForeColorForBackColor();
+        ////}
 
         toolStripStatusBranchIcon.AdaptImageLightness();
 
