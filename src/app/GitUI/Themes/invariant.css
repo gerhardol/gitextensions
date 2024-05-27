@@ -43,7 +43,7 @@
 .LineNumberBackground { color: #ffffff; }
 .AuthoredHighlight { color: #eaf1ff; }
 .Selection { color: #c3c3ff; }
-.HighlightAllOccurences { color: #e8e8ff; }
+.HighlightAllOccurences  { color: #ffffe0; }
 .InactiveSelectionHighlight { color: #e6e6e6; }
 
 .GraphBranch1            { color: #f064a0; }
