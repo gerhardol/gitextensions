@@ -488,6 +488,8 @@ public interface IGitModule
 
     string? GetFileText(ObjectId id, Encoding encoding, bool stripAnsiEscapeCodes);
 
+    byte[] GetFileRaw(ObjectId id);
+
     Task<MemoryStream?> GetFileStreamAsync(string blob, CancellationToken cancellationToken);
 
     IReadOnlyList<GitItemStatus> GitStatus(UntrackedFilesMode untrackedFilesMode, IgnoreSubmodulesMode ignoreSubmodulesMode = IgnoreSubmodulesMode.None);
