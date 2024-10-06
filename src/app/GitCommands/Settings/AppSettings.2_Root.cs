@@ -202,6 +202,8 @@ public static partial class AppSettings
     // History Compatibility: The meaning of this value is changed in the GUI, setting name is kept for compatibility
     public static IntegerSetting MaxTopRepositories { get; } = new(RootSettingsPath, "MaxMostRecentRepositories", defaultValue: 0);
 
+    public static BooleanSetting MergeAutoStash { get; } = new(RootSettingsPath, "MergeAutostash", defaultValue: false);
+
     public static BooleanSetting MulticolorBranches { get; } = new(RootSettingsPath, "multicolorbranches", defaultValue: true);
 
     public static BooleanSetting OmitUninterestingDiff { get; } = new(RootSettingsPath, nameof(OmitUninterestingDiff), defaultValue: false);

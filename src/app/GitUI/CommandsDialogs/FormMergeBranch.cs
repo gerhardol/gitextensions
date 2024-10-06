@@ -42,6 +42,7 @@ public partial class FormMergeBranch : GitModuleForm
 
         noFastForward.Checked = detachedSettings.NoFastForwardMerge;
 
+        autoStash.Checked = AppSettings.MergeAutoStash;
         addLogMessages.Checked = DetailedSettings.AddMergeLogMessages.ValueOrDefault(effectiveSettings);
         nbMessages.Value = DetailedSettings.MergeLogMessagesCount.ValueOrDefault(effectiveSettings);
 
@@ -75,7 +76,7 @@ public partial class FormMergeBranch : GitModuleForm
         Branches.Select();
     }
 
-    private void OkClick(object sender, EventArgs e)
+    private void Ok_Click(object sender, EventArgs e)
     {
         IDetachedSettings detachedSettings = Module.GetEffectiveSettings().Detached();
 
@@ -100,15 +101,18 @@ public partial class FormMergeBranch : GitModuleForm
             mergeMessagePath = _commitMessageManager.MergeMessagePath;
         }
 
+        AppSettings.MergeAutoStash.Value = autoStash.Checked;
+
         ArgumentString command = Commands.MergeBranch(Branches.GetSelectedText(),
                                                         fastForward.Checked,
                                                         squash.Checked,
                                                         noCommit.Checked,
+                                                        autoStash: autoStash.Checked,
                                                         _NO_TRANSLATE_mergeStrategy.Text,
                                                         allowUnrelatedHistories.Checked,
                                                         mergeMessagePath,
                                                         Module.GetPathForGitExecution,
-                                                        addLogMessages.Checked ? (int)nbMessages.Value : (int?)null);
+                                                        addLogMessages.Checked ? (int)nbMessages.Value : null);
         success = FormProcess.ShowDialog(this, UICommands, arguments: command, Module.WorkingDir, input: null, useDialogSettings: true, out string commandOutput);
 
         bool wasConflict = MergeConflictHandler.HandleMergeConflicts(UICommands, this, !noCommit.Checked)

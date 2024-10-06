@@ -114,6 +114,7 @@ ClampedIntegerSetting MaxDiffFileSizeMb = maxdifffilesize
 IntegerSetting MaxRevisionGraphCommits = maxrevisiongraphcommits
 IntegerSetting MaxStashesWithUntrackedFiles = maxStashesWithUntrackedFiles
 IntegerSetting MaxTopRepositories = MaxMostRecentRepositories
+BooleanSetting MergeAutoStash = MergeAutostash
 BooleanSetting MergeGraphLanesHavingCommonParent = Appearance.RevisionGraph.MergeGraphLanesHavingCommonParent
 BooleanSetting MessageEditorWordWrap = Detailed.MessageEditorWordWrap
 BooleanSetting MulticolorBranches = multicolorbranches
