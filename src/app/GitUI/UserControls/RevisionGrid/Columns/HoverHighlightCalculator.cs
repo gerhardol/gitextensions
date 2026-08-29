@@ -29,7 +29,7 @@ internal sealed class HoverHighlightCalculator : IDisposable
     /// <summary>
     ///  <see langword="true"/> if the highlight changed since the last call to <see cref="ConsumeIsDirty"/>.
     /// </summary>
-    public bool IsDirty { get; private set; }
+    public bool IsDirty { get => false; private set; }
 
     /// <summary>
     ///  Returns the current dirty state and resets it to <see langword="false"/>.
@@ -75,6 +75,8 @@ internal sealed class HoverHighlightCalculator : IDisposable
 
     private void Compute(IGitRef? gitRef, int rowIndex, CancellationToken cancellationToken)
     {
+        return;
+
         if (gitRef is null || rowIndex < 0)
         {
             Clear();
