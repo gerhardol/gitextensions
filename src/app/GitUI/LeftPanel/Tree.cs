@@ -13,6 +13,8 @@ internal abstract class Tree : NodeBase, IDisposable
 
     private readonly IGitUICommandsSource _uiCommandsSource;
     private readonly ExclusiveTaskRunner _reloadTaskRunner = ThreadHelper.CreateExclusiveTaskRunner();
+    private HashSet<ObjectId> _highlightedRevisions = [];
+    private ILookup<ObjectId, Node>? _nodesByRevision;
     private bool _firstReloadNodesSinceModuleChanged = true;
     protected TaskCompletionSource LoadingCompleted = new();
 
@@ -80,6 +82,8 @@ internal abstract class Tree : NodeBase, IDisposable
 
     public void ClearTree()
     {
+        _highlightedRevisions = [];
+        _nodesByRevision = null;
         TreeViewNode.Nodes.Clear();
     }
 
@@ -91,6 +95,34 @@ internal abstract class Tree : NodeBase, IDisposable
 
     internal IEnumerable<NodeBase> GetSelectedNodes()
         => GetNodesAndSelf().Where(node => node.IsSelected);
+
+    internal void HighlightRevisions(HashSet<ObjectId> revisions)
+    {
+        if (_nodesByRevision is not null)
+        {
+            UpdateHighlights(_highlightedRevisions, revisions, highlight: false);
+            UpdateHighlights(revisions, _highlightedRevisions, highlight: true);
+        }
+
+        _highlightedRevisions = revisions;
+
+        void UpdateHighlights(HashSet<ObjectId> source, HashSet<ObjectId> other, bool highlight)
+        {
+            foreach (ObjectId revision in source)
+            {
+                if (other.Contains(revision))
+                {
+                    continue;
+                }
+
+                foreach (Node node in _nodesByRevision[revision])
+                {
+                    node.IsRevisionHighlighted = highlight;
+                    node.ApplyFontStyle();
+                }
+            }
+        }
+    }
 
     // Invoke from child class to reload nodes for the current Tree. Clears Nodes, invokes
     // input async function that should populate Nodes, then fills the tree view with its contents,
@@ -111,7 +143,13 @@ internal abstract class Tree : NodeBase, IDisposable
                 LoadingCompleted = new();
 
                 // Module is invalid in Dashboard
-                Nodes newNodes = Module.IsValidGitWorkingDir() ? await loadNodesTask(getRefs, cancellationToken) : new(tree: null);
+                Nodes newNodes = Module.IsValidGitWorkingDir()
+                    ? await loadNodesTask(getRefs, cancellationToken).ConfigureAwait(false)
+                    : new(tree: null);
+                ILookup<ObjectId, Node> nodesByRevision = newNodes.DepthEnumerator<Node>()
+                    .Select(node => (Node: node, Revision: GetHighlightRevision(node)))
+                    .Where(entry => !entry.Revision.IsZeroOrArtificial)
+                    .ToLookup(entry => entry.Revision, entry => entry.Node);
 
                 await treeView.SwitchToMainThreadAsync(cancellationToken);
 
@@ -136,6 +174,15 @@ internal abstract class Tree : NodeBase, IDisposable
 
                 Nodes.Clear();
                 Nodes.AddNodes(newNodes);
+
+                _nodesByRevision = nodesByRevision;
+                foreach (ObjectId revision in _highlightedRevisions)
+                {
+                    foreach (Node node in nodesByRevision[revision])
+                    {
+                        node.IsRevisionHighlighted = true;
+                    }
+                }
 
                 // re-apply multi-selection
                 if (multiSelected.Count > 0)
@@ -168,6 +215,14 @@ internal abstract class Tree : NodeBase, IDisposable
             }
         });
     }
+
+    private static ObjectId GetHighlightRevision(Node node) => node switch
+    {
+        BaseBranchLeafNode branch => branch.ObjectId,
+        TagNode tag => tag.ObjectId,
+        WorktreeNode { Worktree: { IsDeleted: false, Sha1: string sha } } when ObjectId.TryParse(sha, out ObjectId id) => id,
+        _ => default,
+    };
 
     /// <summary>
     ///  Completes when the UI thread has no more messages to handle, i.e. after the pending painting is done,

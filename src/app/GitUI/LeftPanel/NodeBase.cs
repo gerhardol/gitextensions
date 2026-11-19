@@ -39,6 +39,8 @@ internal abstract class NodeBase
     /// </summary>
     protected internal bool IsSelected { get; set; }
 
+    internal bool IsRevisionHighlighted { private get; set; }
+
     /// <summary>
     /// Gets whether the commit that the node represents is currently visible in the revision grid.
     /// </summary>
@@ -62,12 +64,15 @@ internal abstract class NodeBase
     #region style / appearance
     public virtual void ApplyStyle()
     {
-        SetFont(GetFontStyle());
+        ApplyFontStyle();
         TreeViewNode.ToolTipText = string.Empty;
     }
 
+    internal void ApplyFontStyle() => SetFont(GetFontStyle());
+
     protected virtual FontStyle GetFontStyle()
-        => IsSelected ? FontStyle.Underline : FontStyle.Regular;
+        => (IsSelected ? FontStyle.Underline : FontStyle.Regular)
+            | (IsRevisionHighlighted ? FontStyle.Italic : FontStyle.Regular);
 
     private void SetFont(FontStyle style)
     {

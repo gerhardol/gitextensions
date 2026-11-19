@@ -318,6 +318,12 @@ public sealed partial class RepoObjectsTree : GitModuleControl
 
     public void SelectionChanged(IReadOnlyList<GitRevision> selectedRevisions)
     {
+        HashSet<ObjectId> selectedCommits = [.. selectedRevisions.Select(revision => revision.ObjectId).Where(id => !id.IsZeroOrArtificial)];
+        _branchesTree?.HighlightRevisions(selectedCommits);
+        _remotesTree?.HighlightRevisions(selectedCommits);
+        _worktreeTree?.HighlightRevisions(selectedCommits);
+        _tagTree?.HighlightRevisions(selectedCommits);
+
         // If we arrived here through the chain of events after selecting a node in the tree,
         // and the selected revision is the one we have selected - do nothing.
         if ((selectedRevisions.Count == 0 && treeMain.SelectedNode is null)

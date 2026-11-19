@@ -1,4 +1,5 @@
-﻿using GitUI;
+﻿using GitExtensions.Extensibility.Git;
+using GitUI;
 using GitUI.LeftPanel;
 using NSubstitute;
 
@@ -21,7 +22,11 @@ public sealed class NodesTests
         // adding nodes and changing their properties expensive.
         _ = _treeView.Handle;
 
-        _tree = new TestTree(_treeView.Nodes.Add("Root"), Substitute.For<IGitUICommandsSource>());
+        IGitModule module = Substitute.For<IGitModule>();
+        module.IsValidGitWorkingDir().Returns(true);
+        IGitUICommandsSource commands = Substitute.For<IGitUICommandsSource>();
+        commands.UICommands.Module.Returns(module);
+        _tree = new TestTree(_treeView.Nodes.Add("Root"), commands);
     }
 
     [TearDown]
@@ -132,6 +137,45 @@ public sealed class NodesTests
         invisible.TreeViewNode.ImageKey.Should().Be("EyeClosed");
     }
 
+    [Test]
+    public void Revision_highlights_should_follow_selection_and_reloaded_refs()
+    {
+        ObjectId first = ObjectId.Parse(new string('a', ObjectId.Sha1CharCount));
+        ObjectId second = ObjectId.Parse(new string('b', ObjectId.Sha1CharCount));
+        LocalBranchNode local = new(_tree, first, "main", isCurrent: true, visible: true);
+        RemoteBranchNode remote = new(_tree, first, "origin/main", visible: true);
+        TagNode tag = new(_tree, second, "v1", visible: true);
+        GitWorktree worktree = new("linked", GitWorktreeHeadType.Detached, first.ToString(), Branch: null, IsDeleted: false);
+        WorktreeNode linked = new(_tree, worktree, isCurrent: false, displayPath: "linked");
+
+        _tree.HighlightRevisions([first, second]);
+        _tree.Reload(local, remote, tag, linked);
+
+        local.TreeViewNode.NodeFont!.Style.Should().Be(FontStyle.Bold | FontStyle.Italic);
+        remote.TreeViewNode.NodeFont!.Style.Should().Be(FontStyle.Italic);
+        tag.TreeViewNode.NodeFont!.Style.Should().Be(FontStyle.Italic);
+        linked.TreeViewNode.NodeFont!.Style.Should().Be(FontStyle.Italic);
+
+        local.Select(true);
+        local.TreeViewNode.NodeFont!.Style.Should().Be(FontStyle.Bold | FontStyle.Italic | FontStyle.Underline);
+        _tree.HighlightRevisions([second]);
+
+        local.TreeViewNode.NodeFont!.Style.Should().Be(FontStyle.Bold | FontStyle.Underline);
+        remote.TreeViewNode.NodeFont.Should().BeNull();
+        linked.TreeViewNode.NodeFont.Should().BeNull();
+        tag.TreeViewNode.NodeFont!.Style.Should().Be(FontStyle.Italic);
+
+        LocalBranchNode moved = new(_tree, second, "main", isCurrent: true, visible: true);
+        _tree.Reload(moved, remote, tag, linked);
+
+        moved.TreeViewNode.Should().BeSameAs(local.TreeViewNode);
+        moved.TreeViewNode.NodeFont!.Style.Should().Be(FontStyle.Bold | FontStyle.Italic | FontStyle.Underline);
+
+        _tree.HighlightRevisions([]);
+        moved.TreeViewNode.NodeFont!.Style.Should().Be(FontStyle.Bold | FontStyle.Underline);
+        tag.TreeViewNode.NodeFont.Should().BeNull();
+    }
+
     private static TestNode AddNode(Nodes nodes, string fullPath)
     {
         TestNode node = new(fullPath);
@@ -150,6 +194,14 @@ public sealed class NodesTests
         public TestTree(TreeNode treeNode, IGitUICommandsSource uiCommands)
             : base(treeNode, uiCommands)
         {
+        }
+
+        public void Reload(params Node[] children)
+        {
+            Attached();
+            Nodes nodes = new(this);
+            nodes.AddNodes(children);
+            ReloadNodesDetached((_, _) => Task.FromResult(nodes), getRefs: null!).Join();
         }
     }
 
