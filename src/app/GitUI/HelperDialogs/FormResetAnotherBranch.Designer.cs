@@ -146,7 +146,7 @@ partial class FormResetAnotherBranch
         tableLayoutPanel1.AutoSize = true;
         tableLayoutPanel1.AutoSizeMode = AutoSizeMode.GrowAndShrink;
         tableLayoutPanel1.ColumnCount = 1;
-        tableLayoutPanel1.ColumnStyles.Add(new ColumnStyle());
+        tableLayoutPanel1.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
         tableLayoutPanel1.Controls.Add(BranchInfo, 0, 2);
         tableLayoutPanel1.Controls.Add(Branches, 0, 3);
         tableLayoutPanel1.Controls.Add(ForceReset, 0, 6);
