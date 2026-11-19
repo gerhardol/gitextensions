@@ -167,8 +167,6 @@ public partial class FormCheckoutBranch : GitExtensionsDialog
         localChangesGB.AutoSize = true;
         localChangesGB.Dock = DockStyle.Fill;
 
-        Width = tlpnlMain.PreferredSize.Width + 50;
-
         int height;
         for (int i = 0; i < controls1.Length; i++)
         {
