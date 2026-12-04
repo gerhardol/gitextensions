@@ -2370,7 +2370,11 @@ public sealed partial class FormBrowse : GitModuleForm, IBrowseRepo
             }
         }
 
-        LeftSplitContainer.Panel2Collapsed = !AppSettings.OutputHistoryPanelVisible;
+        // The second panels only reserve room for the output history panel. Their restored state is stale when
+        // the output history is shown as a tab, which would otherwise leave an empty area below the lists.
+        bool showOutputHistoryPanel = AppSettings.OutputHistoryPanelVisible && !AppSettings.ShowOutputHistoryAsTab;
+        LeftSplitContainer.Panel2Collapsed = !showOutputHistoryPanel;
+        revisionDiff.LeftSplitContainer.Panel2Collapsed = !showOutputHistoryPanel;
 
         // Account for shift by 2px as for RevisionsSplitContainer
         if (!LeftSplitContainer.Panel2Collapsed && LeftSplitContainer.FixedPanel == FixedPanel.Panel2)
