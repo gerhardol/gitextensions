@@ -4,7 +4,7 @@
 **TL;DR:** Git Extensions is a standalone **Windows GUI for Git** plus a Windows Explorer shell
 extension and a Visual Studio integration. It doesn't reimplement git — it wraps the real `git`
 executable behind an approachable UI for history browsing, committing, branching, merging,
-diffing, and more. Written in C# (WinForms, .NET 10).
+diffing, and more. Written in C# (WinForms, .NET 11).
 
 **Related:** [architecture-overview](architecture-overview.md) · [project-map](project-map.md) · [glossary](glossary.md) · [L0 primer](../L0-foundations/gitextensions-primer.md)
 

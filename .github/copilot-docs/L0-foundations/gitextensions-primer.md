@@ -2,7 +2,7 @@
      Only concepts that benefit 90%+ of contributors. Specialised knowledge → L1+. -->
 # Git Extensions Primer (L0 — always loaded)
 
-**What it is:** Git Extensions is a standalone **Windows GUI for Git** (WinForms, C# 14 / .NET 10)
+**What it is:** Git Extensions is a standalone **Windows GUI for Git** (WinForms, C# 14 / .NET 11)
 that also integrates with Windows Explorer and Visual Studio. It shells out to the real `git`
 executable and presents repositories, history, diffs, commits, and branch operations.
 

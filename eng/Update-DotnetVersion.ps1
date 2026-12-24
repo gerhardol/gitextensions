@@ -1,4 +1,4 @@
-param ( [string]$version = "10.0")
+param ( [string]$version = "11.0")
 
 $encoding = [System.Text.UTF8Encoding]::new($false)
 

@@ -4,7 +4,7 @@ Coding, testing, commit and translation rules live in [.github/copilot-instructi
 
 ## Build and run
 
-- Build: `dotnet build src\app\GitExtensions\GitExtensions.csproj -c Debug -v q`. Output goes to `artifacts\Debug\bin\GitExtensions\net10.0-windows\GitExtensions.exe`.
+- Build: `dotnet build src\app\GitExtensions\GitExtensions.csproj -c Debug -v q`. Output goes to `artifacts\Debug\bin\GitExtensions\net11.0-windows\GitExtensions.exe`.
 - Close every Git Extensions instance started from `artifacts\` before building; they lock the output files. The installed copy under `C:\Program Files\GitExtensions` is a different build: leave it alone, and don't mistake it for the branch build when checking which version the user ran.
 - Launch on a repository: `GitExtensions.exe browse <repo path>`.
 - The app runs with `HighDpiMode.SystemAware` (`Program.cs`). The user's display is at 200% (192 DPI), and most layout bugs only show there.
