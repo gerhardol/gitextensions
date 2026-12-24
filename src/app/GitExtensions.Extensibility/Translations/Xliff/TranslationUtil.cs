@@ -1,4 +1,5 @@
 ﻿using System.Collections;
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
@@ -14,6 +15,10 @@ public static class TranslationUtil
         = BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static |
           BindingFlags.NonPublic | BindingFlags.SetField;
 
+    // Every property of every control is checked on translation, but looking up the attribute is slow.
+    // Concurrent, because plugins are translated on a background thread.
+    private static readonly ConcurrentDictionary<Type, string[]?> _localizablePropertiesByType = [];
+
     private static readonly HashSet<string> _processedAssemblies = [];
 
     private static readonly string[] _translatableItemInComponentNames =
@@ -28,10 +33,15 @@ public static class TranslationUtil
 
     private static bool IsTranslatableItemInComponent(PropertyInfo property, object item)
     {
+        if (property.PropertyType != typeof(string))
+        {
+            return false;
+        }
+
         string[] localizableItemNames = GetLocalizablePropertiesFromAttribute(item)
             ?? _translatableItemInComponentNames;
 
-        return property.PropertyType == typeof(string) && localizableItemNames.Contains(property.Name, StringComparer.Ordinal);
+        return localizableItemNames.Contains(property.Name, StringComparer.Ordinal);
     }
 
     private static readonly string[] UnTranslatableDLLs =
@@ -437,9 +447,9 @@ public static class TranslationUtil
 
     private static string[]? GetLocalizablePropertiesFromAttribute(object item)
     {
-        return item.GetType()
-            .GetCustomAttribute<LocalizablePropertiesAttribute>()
-            ?.TranslatableProperties;
+        return _localizablePropertiesByType.GetOrAdd(
+            item.GetType(),
+            static type => type.GetCustomAttribute<LocalizablePropertiesAttribute>()?.TranslatableProperties);
     }
 
     private static readonly char PosixDirectorySeparatorChar = '/';
