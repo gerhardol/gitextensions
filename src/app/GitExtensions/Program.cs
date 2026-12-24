@@ -2,6 +2,7 @@
 using System.Configuration;
 using System.Diagnostics;
 using GitCommands;
+using GitCommands.Git;
 using GitExtensions.Extensibility;
 using GitExtensions.Extensibility.Git;
 using GitExtUtils;
@@ -20,6 +21,8 @@ namespace GitExtensions;
 
 internal static class Program
 {
+    private const string BrowseCommand = "browse";
+
     private static readonly ServiceContainer _serviceContainer = new();
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
@@ -132,20 +135,18 @@ internal static class Program
             MessageBoxButtons.YesNo,
             MessageBoxIcon.Question) == DialogResult.Yes;
 
+        bool checkGitInBackground = CanCheckGitInBackground(args);
+
         try
         {
             // Ensure we can find the git command to execute,
             // unless we are being instructed to uninstall,
             // or AppSettings.CheckSettings is set to false.
-            if (!(args.Length >= 2 && args[1] == "uninstall"))
+            if (!checkGitInBackground && !(args.Length >= 2 && args[1] == "uninstall"))
             {
-                if (!CheckSettingsLogic.SolveGitCommand())
+                if (!EnsureGitCommand())
                 {
-                    if (!LocateMissingGit())
-                    {
-                        Environment.Exit(-1);
-                        return;
-                    }
+                    return;
                 }
 
                 GitUICommands uiCommands = new(_serviceContainer, new GitModule(_serviceContainer.GetRequiredService<IGitExecutorProvider>(), ""));
@@ -181,6 +182,11 @@ internal static class Program
 
         GitUICommands commands = new(_serviceContainer, new GitModule(_serviceContainer.GetRequiredService<IGitExecutorProvider>(), GetWorkingDir(args)));
 
+        if (checkGitInBackground)
+        {
+            ThreadHelper.FileAndForget(() => CheckGitInBackgroundAsync(commands));
+        }
+
         if (args.Length <= 1)
         {
             commands.StartBrowseDialog(owner: null);
@@ -209,6 +215,59 @@ internal static class Program
         }
 
         AppSettings.SaveSettings();
+    }
+
+    /// <summary>
+    ///  Gets whether the main window can be created while git is being checked.
+    /// </summary>
+    /// <remarks>
+    ///  All other commands must wait, because they may immediately run git commands which open an editor.
+    /// </remarks>
+    private static bool CanCheckGitInBackground(string[] args)
+        => (args.Length <= 1 || args[1] == BrowseCommand)
+            && !AppSettings.CheckSettings
+            && File.Exists(AppSettings.GitCommandValue);
+
+    private static async Task CheckGitInBackgroundAsync(GitUICommands commands)
+    {
+        try
+        {
+            if (GitVersion.Current.IsUnknown)
+            {
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+                if (!EnsureGitCommand())
+                {
+                    return;
+                }
+
+                // The repository has probably been loaded using the invalid git command
+                commands.RepoChangedNotifier.Notify();
+
+                await TaskScheduler.Default;
+            }
+
+            using CommonLogic commonLogic = new(new GitModule(_serviceContainer.GetRequiredService<IGitExecutorProvider>(), ""));
+            CheckSettingsLogic.SolveEditor(commonLogic);
+        }
+        catch (Exception ex)
+        {
+            // An invalid git config is reported when it is needed, it must not prevent the application from starting
+            Trace.WriteLine(ex);
+        }
+    }
+
+    /// <summary>
+    ///  Finds the git command to execute, asks the user if necessary, and exits the application if there is none.
+    /// </summary>
+    private static bool EnsureGitCommand()
+    {
+        if (CheckSettingsLogic.SolveGitCommand() || LocateMissingGit())
+        {
+            return true;
+        }
+
+        Environment.Exit(-1);
+        return false;
     }
 
     private static string? GetWorkingDir(string[] args)

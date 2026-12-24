@@ -39,7 +39,10 @@ public class GitVersion : IComparable<GitVersion>, IGitVersion
     /// <summary>
     /// GitVersion for the native ("Windows") Git
     /// </summary>
-    public static IGitVersion Current { get; private set; } = CurrentVersion();
+    /// <remarks>
+    ///  Evaluated on demand and cached. If the version is already being determined by another thread, its result is awaited.
+    /// </remarks>
+    public static IGitVersion Current => CurrentVersion();
 
     /// <summary>
     /// Gets the Git version for the <paramref name="gitExecutable"/>.
@@ -89,7 +92,6 @@ public class GitVersion : IComparable<GitVersion>, IGitVersion
         lock (_currentLock)
         {
             _current.Clear();
-            Current = CurrentVersion();
         }
     }
 
