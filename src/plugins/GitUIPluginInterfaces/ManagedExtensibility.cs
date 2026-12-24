@@ -170,6 +170,13 @@ public static class ManagedExtensibility
                 return null;
             }
 
+            // Satellite assemblies are optional and looked up for each assembly with resources.
+            // Do not read the version information of all files in the folder in vain.
+            if (!string.IsNullOrEmpty(new AssemblyName(args.Name).CultureName))
+            {
+                return null;
+            }
+
             string? fullName = Directory.GetParent(args.RequestingAssembly.Location)?.FullName;
             if (fullName is null)
             {
