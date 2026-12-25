@@ -6,6 +6,10 @@ namespace GitExtensions.Extensibility.Translations.Xliff;
 [XmlRoot("xliff")]
 public class TranslationFile : ITranslation
 {
+    private readonly Lock _lock = new();
+    private Dictionary<string, TranslationCategory>? _categoriesByName;
+    private int _indexedCount = -1;
+
     public TranslationFile()
     {
         Version = "1.0";
@@ -37,17 +41,41 @@ public class TranslationFile : ITranslation
 
     public TranslationCategory FindOrAddTranslationCategory(string? translationCategory)
     {
-        TranslationCategory? tc = GetTranslationCategory(translationCategory);
-        if (tc is null)
+        lock (_lock)
         {
-            tc = new TranslationCategory(translationCategory, SourceLanguage, TargetLanguage);
-            AddTranslationCategory(tc);
-        }
+            TranslationCategory? tc = GetTranslationCategoryUnlocked(translationCategory);
+            if (tc is null)
+            {
+                tc = new TranslationCategory(translationCategory, SourceLanguage, TargetLanguage);
+                AddTranslationCategoryUnlocked(tc);
+            }
 
-        return tc;
+            return tc;
+        }
     }
 
     public void AddTranslationCategory(TranslationCategory translationCategory)
+    {
+        lock (_lock)
+        {
+            AddTranslationCategoryUnlocked(translationCategory);
+        }
+    }
+
+    public TranslationCategory? GetTranslationCategory(string? name)
+    {
+        if (name is null)
+        {
+            return null;
+        }
+
+        lock (_lock)
+        {
+            return GetTranslationCategoryUnlocked(name);
+        }
+    }
+
+    private void AddTranslationCategoryUnlocked(TranslationCategory translationCategory)
     {
         if (string.IsNullOrEmpty(translationCategory.Name))
         {
@@ -55,11 +83,36 @@ public class TranslationFile : ITranslation
         }
 
         TranslationCategories.Add(translationCategory);
+        if (_categoriesByName is not null && _indexedCount == TranslationCategories.Count - 1)
+        {
+            _categoriesByName.TryAdd(translationCategory.Name.TrimStart('_'), translationCategory);
+            _indexedCount = TranslationCategories.Count;
+        }
     }
 
-    public TranslationCategory? GetTranslationCategory(string? name)
+    private TranslationCategory? GetTranslationCategoryUnlocked(string? name)
     {
-        return TranslationCategories.Find(t => t.Name is not null && name is not null && t.Name.TrimStart('_') == name.TrimStart('_'));
+        if (name is null)
+        {
+            return null;
+        }
+
+        if (_categoriesByName is null || _indexedCount != TranslationCategories.Count)
+        {
+            Dictionary<string, TranslationCategory> map = new(TranslationCategories.Count, StringComparer.Ordinal);
+            foreach (TranslationCategory category in TranslationCategories)
+            {
+                if (category.Name is not null)
+                {
+                    map.TryAdd(category.Name.TrimStart('_'), category);
+                }
+            }
+
+            _categoriesByName = map;
+            _indexedCount = TranslationCategories.Count;
+        }
+
+        return _categoriesByName.GetValueOrDefault(name.TrimStart('_'));
     }
 
     public void Sort()

@@ -15,9 +15,10 @@ public static class TranslationUtil
         = BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static |
           BindingFlags.NonPublic | BindingFlags.SetField;
 
-    // Every property of every control is checked on translation, but looking up the attribute is slow.
+    // Every control and property is inspected on translation; caching reflection metadata avoids repeated lookups.
     // Concurrent, because plugins are translated on a background thread.
-    private static readonly ConcurrentDictionary<Type, string[]?> _localizablePropertiesByType = [];
+    private static readonly ConcurrentDictionary<Type, FieldInfo[]> _fieldsByType = [];
+    private static readonly ConcurrentDictionary<Type, TranslatableProperties> _translatablePropertiesByType = [];
 
     private static readonly HashSet<string> _processedAssemblies = [];
 
@@ -31,17 +32,52 @@ public static class TranslationUtil
         "Title"
     ];
 
-    private static bool IsTranslatableItemInComponent(PropertyInfo property, object item)
+    private static readonly string[] _defaultBoxItemsPropertyNames = ["Items"];
+
+    private readonly record struct TranslatableProperties(
+        PropertyInfo[] StringProperties,
+        PropertyInfo? ItemsProperty,
+        bool IsDataGridViewColumn);
+
+    private static TranslatableProperties GetTranslatableProperties(Type type)
     {
-        if (property.PropertyType != typeof(string))
+        return _translatablePropertiesByType.GetOrAdd(type, static t =>
         {
-            return false;
-        }
+            if (typeof(DataGridViewColumn).IsAssignableFrom(t))
+            {
+                PropertyInfo? headerText = t.GetProperty("HeaderText", _fieldFlags);
+                return new TranslatableProperties(
+                    headerText is not null ? [headerText] : [],
+                    ItemsProperty: null,
+                    IsDataGridViewColumn: true);
+            }
 
-        string[] localizableItemNames = GetLocalizablePropertiesFromAttribute(item)
-            ?? _translatableItemInComponentNames;
+            string[]? attrProperties = t.GetCustomAttribute<LocalizablePropertiesAttribute>()?.TranslatableProperties;
+            string[] componentNames = attrProperties ?? _translatableItemInComponentNames;
+            bool isBox = typeof(ComboBox).IsAssignableFrom(t) || typeof(ListBox).IsAssignableFrom(t);
+            string[]? boxNames = isBox ? (attrProperties ?? _defaultBoxItemsPropertyNames) : null;
 
-        return localizableItemNames.Contains(property.Name, StringComparer.Ordinal);
+            List<PropertyInfo>? stringProps = null;
+            PropertyInfo? itemsProp = null;
+
+            foreach (PropertyInfo property in t.GetProperties(_fieldFlags))
+            {
+                if (property.PropertyType == typeof(string) && componentNames.Contains(property.Name, StringComparer.Ordinal))
+                {
+                    stringProps ??= [];
+                    stringProps.Add(property);
+                }
+                else if (isBox && itemsProp is null && boxNames!.Contains(property.Name, StringComparer.Ordinal) && typeof(IList).IsAssignableFrom(property.PropertyType))
+                {
+                    itemsProp = property;
+                }
+            }
+
+            return new TranslatableProperties(
+                stringProps is not null ? [.. stringProps] : [],
+                itemsProp,
+                IsDataGridViewColumn: false);
+        });
     }
 
     private static readonly string[] UnTranslatableDLLs =
@@ -80,15 +116,12 @@ public static class TranslationUtil
             yield return (objName, obj);
         }
 
-        foreach (FieldInfo field in obj.GetType().GetFields(_fieldFlags)!)
-        {
-            if (field.IsPublic && !field.IsInitOnly)
-            {
-                // if public AND modifiable (NOT readonly)
-                Debug.WriteLine(string.Format("Skip field {0}.{1} [{2}]", obj.GetType().Name, field.Name, field.GetValue(obj)), "Translation");
-                continue;
-            }
+        FieldInfo[] fields = _fieldsByType.GetOrAdd(
+            obj.GetType(),
+            static type => [.. type.GetFields(_fieldFlags).Where(static f => !(f.IsPublic && !f.IsInitOnly))]);
 
+        foreach (FieldInfo field in fields)
+        {
             yield return (field.Name, field.GetValue(obj)!);
         }
     }
@@ -111,40 +144,6 @@ public static class TranslationUtil
         }
 
         AddTranslationItemsFromList(category, translation, GetObjFields(obj, "$this"));
-    }
-
-    private static IEnumerable<PropertyInfo> GetItemPropertiesEnumerator(string name, object? item)
-    {
-        if (item is null)
-        {
-            yield break;
-        }
-
-        // Skip controls with a name started with "_NO_TRANSLATE_"
-        // this is a naming convention, these are not translated
-        if (name.StartsWith("_NO_TRANSLATE_"))
-        {
-            yield break;
-        }
-
-        Func<PropertyInfo, bool> isTranslatable;
-        if (item is DataGridViewColumn c)
-        {
-            isTranslatable = property => IsTranslatableItemInDataGridViewColumn(property, c);
-        }
-        else if (item is ComboBox || item is ListBox)
-        {
-            isTranslatable = property => IsTranslatableItemInBox(property, item);
-        }
-        else
-        {
-            isTranslatable = property => IsTranslatableItemInComponent(property, item);
-        }
-
-        foreach (PropertyInfo property in item.GetType().GetProperties(_fieldFlags).Where(isTranslatable))
-        {
-            yield return property;
-        }
     }
 
     public static void AddTranslationItemsFromList(string category, ITranslation translation, IEnumerable<(string Name, object Item)> items)
@@ -176,35 +175,35 @@ public static class TranslationUtil
                 continue;
             }
 
-            foreach (PropertyInfo property in GetItemPropertiesEnumerator(itemName, itemObj))
+            if (itemObj is null || itemName.StartsWith("_NO_TRANSLATE_", StringComparison.Ordinal))
             {
-                object? value = property.GetValue(itemObj, null);
+                continue;
+            }
 
-                if (value is null)
+            TranslatableProperties properties = GetTranslatableProperties(itemObj.GetType());
+            if (properties.IsDataGridViewColumn && itemObj is DataGridViewColumn { Visible: false })
+            {
+                continue;
+            }
+
+            foreach (PropertyInfo property in properties.StringProperties)
+            {
+                if (property.GetValue(itemObj, null) is string valueStr && AllowTranslateProperty(valueStr))
                 {
-                    continue;
+                    translation.AddTranslationItem(category, itemName, property.Name, valueStr);
                 }
+            }
 
-                if (value is string valueStr)
+            if (properties.ItemsProperty is not null
+                && properties.ItemsProperty.GetValue(itemObj, null) is IList { Count: > 0 } listItems)
+            {
+                for (int index = 0; index < listItems.Count; index++)
                 {
-                    if (AllowTranslateProperty(valueStr))
+                    string? listItem = listItems[index] as string;
+
+                    if (AllowTranslateProperty(listItem))
                     {
-                        translation.AddTranslationItem(category, itemName, property.Name, valueStr);
-                    }
-
-                    continue;
-                }
-
-                if (value is IList listItems)
-                {
-                    for (int index = 0; index < listItems.Count; index++)
-                    {
-                        string? listItem = listItems[index] as string;
-
-                        if (AllowTranslateProperty(listItem))
-                        {
-                            translation.AddTranslationItem(category, itemName, "Item" + index, listItem);
-                        }
+                        translation.AddTranslationItem(category, itemName, "Item" + index, listItem);
                     }
                 }
             }
@@ -252,54 +251,73 @@ public static class TranslationUtil
                 continue;
             }
 
-            foreach (PropertyInfo propertyInfo in GetItemPropertiesEnumerator(itemName, itemObj))
+            if (itemObj is null || itemName.StartsWith("_NO_TRANSLATE_", StringComparison.Ordinal))
             {
-                PropertyInfo property = propertyInfo; // copy for lambda
+                continue;
+            }
 
-                if (property.Name == "Items" && typeof(IList).IsAssignableFrom(property.PropertyType))
+            TranslatableProperties properties = GetTranslatableProperties(itemObj.GetType());
+            if (properties.IsDataGridViewColumn && itemObj is DataGridViewColumn { Visible: false })
+            {
+                continue;
+            }
+
+            foreach (PropertyInfo property in properties.StringProperties)
+            {
+                PropertyInfo prop = property; // copy for lambda
+                string ProvideDefaultValue() => (string)prop.GetValue(itemObj, null)!;
+                string? value = translation.TranslateItem(category, itemName, prop.Name, ProvideDefaultValue);
+
+                if (!string.IsNullOrEmpty(value))
                 {
-                    IList list = (IList)property.GetValue(itemObj, null)!;
-                    for (int index = 0; index < list.Count; index++)
-                    {
-                        if (list[index] is string listValue)
-                        {
-                            string ProvideDefaultValue() => listValue;
-                            string? value = translation.TranslateItem(category, itemName, "Item" + index,
-                                ProvideDefaultValue);
-
-                            if (!string.IsNullOrEmpty(value))
-                            {
-                                list[index] = value;
-                            }
-                        }
-                    }
+                    SetStringPropertyIfChanged(prop, itemObj, value);
                 }
-                else if (property.PropertyType.IsEquivalentTo(typeof(string)))
+                else if (prop.Name == "ToolTipText" &&
+                         !string.IsNullOrEmpty((string?)prop.GetValue(itemObj, null)))
                 {
-                    string ProvideDefaultValue() => (string)property.GetValue(itemObj, null)!;
-                    string? value = translation.TranslateItem(category, itemName, property.Name, ProvideDefaultValue);
-
+                    value = translation.TranslateItem(category, itemName, "Text", ProvideDefaultValue);
                     if (!string.IsNullOrEmpty(value))
                     {
-                        if (property.CanWrite)
-                        {
-                            property.SetValue(itemObj, value, null);
-                        }
+                        SetStringPropertyIfChanged(prop, itemObj, value);
                     }
-                    else if (property.Name == "ToolTipText" &&
-                             !string.IsNullOrEmpty((string?)property.GetValue(itemObj, null)))
+                }
+            }
+
+            if (properties.ItemsProperty is not null
+                && properties.ItemsProperty.Name == "Items"
+                && properties.ItemsProperty.GetValue(itemObj, null) is IList { Count: > 0 } list)
+            {
+                for (int index = 0; index < list.Count; index++)
+                {
+                    if (list[index] is string listValue)
                     {
-                        value = translation.TranslateItem(category, itemName, "Text", ProvideDefaultValue);
-                        if (!string.IsNullOrEmpty(value))
+                        string ProvideDefaultValue() => listValue;
+                        string? value = translation.TranslateItem(category, itemName, "Item" + index, ProvideDefaultValue);
+
+                        if (!string.IsNullOrEmpty(value) && !string.Equals(listValue, value, StringComparison.Ordinal))
                         {
-                            if (property.CanWrite)
-                            {
-                                property.SetValue(itemObj, value, null);
-                            }
+                            list[index] = value;
                         }
                     }
                 }
             }
+        }
+
+        return;
+
+        static void SetStringPropertyIfChanged(PropertyInfo property, object target, string value)
+        {
+            if (!property.CanWrite)
+            {
+                return;
+            }
+
+            if (property.CanRead && string.Equals((string?)property.GetValue(target, null), value, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            property.SetValue(target, value, null);
         }
     }
 
@@ -330,25 +348,6 @@ public static class TranslationUtil
         }
 
         TranslateItemsFromList(category, translation, GetObjFields(obj, "$this"));
-    }
-
-    private static bool IsTranslatableItemInDataGridViewColumn(PropertyInfo propertyInfo, DataGridViewColumn viewCol)
-    {
-        return propertyInfo.Name.Equals("HeaderText", StringComparison.CurrentCulture) && viewCol.Visible;
-    }
-
-    private static bool IsTranslatableItemInBox(PropertyInfo property, object itemObj)
-    {
-        if (IsTranslatableItemInComponent(property, itemObj))
-        {
-            return true;
-        }
-
-        string[] localizableProperties = GetLocalizablePropertiesFromAttribute(itemObj) ?? ["Items"];
-
-        return localizableProperties.Contains(property.Name, StringComparer.Ordinal) &&
-               property.GetValue(itemObj, null) is IList items &&
-               items.Count != 0;
     }
 
     /// <summary>true if the specified <see cref="Assembly"/> may be translatable.</summary>
@@ -443,13 +442,6 @@ public static class TranslationUtil
 
             return e.Types.Where(t => t != null)!;
         }
-    }
-
-    private static string[]? GetLocalizablePropertiesFromAttribute(object item)
-    {
-        return _localizablePropertiesByType.GetOrAdd(
-            item.GetType(),
-            static type => type.GetCustomAttribute<LocalizablePropertiesAttribute>()?.TranslatableProperties);
     }
 
     private static readonly char PosixDirectorySeparatorChar = '/';
