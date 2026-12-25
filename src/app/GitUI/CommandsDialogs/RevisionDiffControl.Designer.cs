@@ -22,7 +22,6 @@ partial class RevisionDiffControl
         LeftSplitContainer = new SplitContainer();
         DiffFiles = new FileStatusList();
         DiffText = new GitUI.Editor.FileViewer();
-        BlameControl = new GitUI.Blame.BlameControl();
         ((System.ComponentModel.ISupportInitialize)DiffSplitContainer).BeginInit();
         DiffSplitContainer.Panel1.SuspendLayout();
         DiffSplitContainer.Panel2.SuspendLayout();
@@ -48,7 +47,6 @@ partial class RevisionDiffControl
         // DiffSplitContainer.Panel2
         // 
         DiffSplitContainer.Panel2.Controls.Add(DiffText);
-        DiffSplitContainer.Panel2.Controls.Add(BlameControl);
         DiffSplitContainer.Size = new Size(850, 415);
         DiffSplitContainer.SplitterDistance = 300;
         DiffSplitContainer.SplitterWidth = 7;
@@ -101,15 +99,6 @@ partial class RevisionDiffControl
         DiffText.ExtraDiffArgumentsChanged += DiffText_ExtraDiffArgumentsChanged;
         DiffText.PatchApplied += DiffText_PatchApplied;
         // 
-        // BlameControl
-        // 
-        BlameControl.Dock = DockStyle.Fill;
-        BlameControl.Location = new Point(0, 0);
-        BlameControl.Margin = new Padding(0);
-        BlameControl.Name = "BlameControl";
-        BlameControl.Size = new Size(543, 415);
-        BlameControl.TabIndex = 1;
-        // 
         // RevisionDiffControl
         // 
         AutoScaleDimensions = new SizeF(7F, 15F);
@@ -133,5 +122,4 @@ partial class RevisionDiffControl
     public SplitContainer LeftSplitContainer;
     private FileStatusList DiffFiles;
     private Editor.FileViewer DiffText;
-    private Blame.BlameControl BlameControl;
 }

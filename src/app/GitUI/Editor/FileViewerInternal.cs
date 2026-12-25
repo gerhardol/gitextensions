@@ -25,7 +25,8 @@ public partial class FileViewerInternal : GitModuleControl, IFileViewer
     public new event System.Windows.Forms.KeyEventHandler? KeyUp;
     public new event EventHandler? DoubleClick;
 
-    private readonly FindAndReplaceForm _findAndReplaceForm = new();
+    private FindAndReplaceForm? _findAndReplaceForm;
+    private GetNextFileFnc? _fileLoader;
     private readonly CurrentViewPositionCache _currentViewPositionCache;
     private DiffViewerLineNumberControl _lineNumbersControl;
     private ITextHighlightService _textHighlightService = TextHighlightService.Instance;
@@ -46,7 +47,7 @@ public partial class FileViewerInternal : GitModuleControl, IFileViewer
             //// _textHighlightService not disposable
             //// _lineNumbersControl not disposable
             //// _currentViewPositionCache not disposable
-            _findAndReplaceForm.Dispose();
+            _findAndReplaceForm?.Dispose();
         };
 
         FirstVisibleLine = 0;
@@ -199,20 +200,34 @@ public partial class FileViewerInternal : GitModuleControl, IFileViewer
 
     public void Find(bool replace)
     {
-        _findAndReplaceForm.ShowFor(TextEditor, replace && !IsReadOnly);
+        GetOrCreateFindAndReplaceForm().ShowFor(TextEditor, replace && !IsReadOnly);
         OnVScrollPositionChanged(EventArgs.Empty);
     }
 
     public async Task FindNextAsync(bool searchForwardOrOpenWithDifftool)
     {
-        if (searchForwardOrOpenWithDifftool && OpenWithDifftool is not null && string.IsNullOrEmpty(_findAndReplaceForm.LookFor))
+        if (searchForwardOrOpenWithDifftool && OpenWithDifftool is not null && string.IsNullOrEmpty(_findAndReplaceForm?.LookFor))
         {
             OpenWithDifftool();
             return;
         }
 
-        await _findAndReplaceForm.FindNextAsync(viaF3: true, !searchForwardOrOpenWithDifftool, "Text not found");
+        await GetOrCreateFindAndReplaceForm().FindNextAsync(viaF3: true, !searchForwardOrOpenWithDifftool, "Text not found");
         OnVScrollPositionChanged(EventArgs.Empty);
+    }
+
+    private FindAndReplaceForm GetOrCreateFindAndReplaceForm()
+    {
+        if (_findAndReplaceForm is null)
+        {
+            _findAndReplaceForm = new FindAndReplaceForm();
+            if (_fileLoader is not null)
+            {
+                _findAndReplaceForm.SetFileLoader(_fileLoader);
+            }
+        }
+
+        return _findAndReplaceForm;
     }
 
     #region IFileViewer Members
@@ -770,7 +785,8 @@ public partial class FileViewerInternal : GitModuleControl, IFileViewer
 
     public void SetFileLoader(GetNextFileFnc fileLoader)
     {
-        _findAndReplaceForm.SetFileLoader(fileLoader);
+        _fileLoader = fileLoader;
+        _findAndReplaceForm?.SetFileLoader(fileLoader);
     }
 
     private void TextArea_MouseWheel(object? sender, MouseEventArgs e)

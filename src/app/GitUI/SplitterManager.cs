@@ -7,6 +7,7 @@ public sealed class SplitterManager
 {
     private readonly List<SplitterData> _splitters = [];
     private readonly SettingsSource _settings;
+    private bool _restored;
 
     public SplitterManager(SettingsSource settings)
     {
@@ -15,15 +16,22 @@ public sealed class SplitterManager
 
     public void AddSplitter(SplitContainer splitter, string settingName, int? defaultDistance = null)
     {
-        _splitters.Add(new SplitterData(
+        SplitterData splitterData = new(
             splitter,
             settingName,
             DpiUtil.DpiX,
-            defaultDistance));
+            defaultDistance);
+        _splitters.Add(splitterData);
+
+        if (_restored)
+        {
+            splitterData.RestoreFromSettings(_settings);
+        }
     }
 
     public void RestoreSplitters()
     {
+        _restored = true;
         foreach (SplitterData splitter in _splitters)
         {
             splitter.RestoreFromSettings(_settings);

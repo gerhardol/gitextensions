@@ -28,6 +28,11 @@ public partial class RevisionDiffControl : GitModuleControl, IRevisionGridFileUp
     private int? _toBeSelectedItemLine;
     private bool _isImplicitListSelection = false;
     private bool _updatingDiffs = false;
+    private Blame.BlameControl? _blameControl;
+    private NestedSplitterManager? _nestedSplitterManager;
+    private bool _gitHostingPluginRegistered;
+
+    private bool IsBlameVisible => _blameControl is { Visible: true };
 
     public RevisionDiffControl()
     {
@@ -38,7 +43,6 @@ public partial class RevisionDiffControl : GitModuleControl, IRevisionGridFileUp
         DiffText.TopScrollReached += FileViewer_TopScrollReached;
         DiffText.BottomScrollReached += FileViewer_BottomScrollReached;
         DiffText.LinePatchingBlocksUntilReload = true;
-        BlameControl.HideCommitInfo();
     }
 
     private void FileViewer_TopScrollReached(object? sender, EventArgs e)
@@ -187,8 +191,8 @@ public partial class RevisionDiffControl : GitModuleControl, IRevisionGridFileUp
     protected override IScriptOptionsProvider GetScriptOptionsProvider()
     {
         return new ScriptOptionsProvider(DiffFiles,
-            () => BlameControl.Visible ? BlameControl.CurrentFileLine : DiffText.CurrentFileLine,
-            () => BlameControl.Visible ? BlameControl.CurrentFileColumn : DiffText.CurrentFileColumn);
+            () => IsBlameVisible ? _blameControl!.CurrentFileLine : DiffText.CurrentFileLine,
+            () => IsBlameVisible ? _blameControl!.CurrentFileColumn : DiffText.CurrentFileColumn);
     }
 
     public void ReloadHotkeys()
@@ -340,7 +344,7 @@ public partial class RevisionDiffControl : GitModuleControl, IRevisionGridFileUp
             openInFileTreeTab_AsBlame: OpenInFileTreeTab,
             refreshParent: RequestRefresh,
             getCurrentRevision: () => _revisionGridInfo?.GetRevision(_revisionGridInfo.CurrentCheckout)!,
-            getLineNumber: () => BlameControl.Visible ? BlameControl.CurrentFileLine : DiffText.CurrentFileLine,
+            getLineNumber: () => IsBlameVisible ? _blameControl!.CurrentFileLine : DiffText.CurrentFileLine,
             getSelectedText: DiffText.GetSelectedText,
             getSupportLinePatching: () => DiffText.SupportLinePatching);
     }
@@ -350,7 +354,8 @@ public partial class RevisionDiffControl : GitModuleControl, IRevisionGridFileUp
         NestedSplitterManager nested = new(splitterManager, Name);
         nested.AddSplitter(DiffSplitContainer);
         nested.AddSplitter(LeftSplitContainer);
-        BlameControl.InitSplitterManager(nested);
+        _nestedSplitterManager = nested;
+        _blameControl?.InitSplitterManager(nested);
     }
 
     public SplitContainer HorizontalSplitter => DiffSplitContainer;
@@ -441,13 +446,14 @@ public partial class RevisionDiffControl : GitModuleControl, IRevisionGridFileUp
             return;
         }
 
+        Blame.BlameControl blameControl = GetOrCreateBlameControl();
         DiffText.Visible = false;
-        BlameControl.Visible = true;
+        blameControl.Visible = true;
 
         // Avoid that focus is switched to the file filter after changing visibility
         if (ensureNoSwitchToFilter && (DiffFiles.FilterFilesByNameRegexFocused || DiffFiles.FindInCommitFilesGitGrepFocused))
         {
-            BlameControl.Focus();
+            blameControl.Focus();
         }
 
         GitRevision? rev;
@@ -466,7 +472,7 @@ public partial class RevisionDiffControl : GitModuleControl, IRevisionGridFileUp
             return;
         }
 
-        await BlameControl.LoadBlameAsync(rev!, children: null, DiffFiles.SelectedItem.Item.Name, _revisionGridInfo, revisionGridFileUpdate: this,
+        await blameControl.LoadBlameAsync(rev!, children: null, DiffFiles.SelectedItem.Item.Name, _revisionGridInfo, revisionGridFileUpdate: this,
             controlToMask: null, DiffText.Encoding, line, cancellationTokenSequence: _viewChangesSequence);
     }
 
@@ -479,7 +485,11 @@ public partial class RevisionDiffControl : GitModuleControl, IRevisionGridFileUp
     {
         Validates.NotNull(_pathFilter);
 
-        BlameControl.Visible = false;
+        if (_blameControl is not null)
+        {
+            _blameControl.Visible = false;
+        }
+
         DiffText.Visible = true;
 
         // Avoid that focus is switched to the file filter after changing visibility
@@ -517,7 +527,11 @@ public partial class RevisionDiffControl : GitModuleControl, IRevisionGridFileUp
     private Task ShowSelectedFolderAsync(RelativePath relativePath)
     {
         (string path, string description) = GetDescription(relativePath, [.. DiffFiles.SelectedItems]);
-        BlameControl.Visible = false;
+        if (_blameControl is not null)
+        {
+            _blameControl.Visible = false;
+        }
+
         DiffText.Visible = true;
         return DiffText.ViewTextAsync(fileName: path, text: description);
 
@@ -549,7 +563,11 @@ public partial class RevisionDiffControl : GitModuleControl, IRevisionGridFileUp
     {
         if (DiffFiles.AllItemsCount == 0)
         {
-            BlameControl.Visible = false;
+            if (_blameControl is not null)
+            {
+                _blameControl.Visible = false;
+            }
+
             DiffText.Visible = true;
             DiffText.Clear();
             return;
@@ -630,7 +648,7 @@ public partial class RevisionDiffControl : GitModuleControl, IRevisionGridFileUp
 
         if (IsFileTreeMode || AppSettings.UseDiffViewerForBlame)
         {
-            int? line = DiffText.Visible ? DiffText.CurrentFileLine : BlameControl.CurrentFileLine;
+            int? line = DiffText.Visible ? DiffText.CurrentFileLine : _blameControl?.CurrentFileLine;
             DiffFiles.tsmiBlame.Checked = !DiffFiles.tsmiBlame.Checked;
             _selectedBlameItem = DiffFiles.tsmiBlame.Checked ? DiffFiles.SelectedItem!.Item : null;
             ShowSelectedFile(ensureNoSwitchToFilter: true, line);
@@ -650,7 +668,7 @@ public partial class RevisionDiffControl : GitModuleControl, IRevisionGridFileUp
         Validates.NotNull(_revisionFileTree);
 
         RelativePath name = DiffFiles.SelectedFolder ?? RelativePath.From(DiffFiles.SelectedItems.First().Item.Name);
-        int line = DiffText.Visible ? DiffText.CurrentFileLine : BlameControl.CurrentFileLine;
+        int line = DiffText.Visible ? DiffText.CurrentFileLine : _blameControl?.CurrentFileLine ?? 0;
         Action focusView = () => (FindForm() as FormBrowse)?.ExecuteCommand(FormBrowse.Command.FocusFileTree);
         _revisionFileTree.SelectFileOrFolder(focusView, name, line, requestBlame);
     }
@@ -659,9 +677,9 @@ public partial class RevisionDiffControl : GitModuleControl, IRevisionGridFileUp
     {
         if (alreadyContainedFocus && DiffFiles.Focused)
         {
-            if (BlameControl.Visible)
+            if (IsBlameVisible)
             {
-                BlameControl.Focus();
+                _blameControl!.Focus();
             }
             else
             {
@@ -679,12 +697,48 @@ public partial class RevisionDiffControl : GitModuleControl, IRevisionGridFileUp
         return base.ProcessHotkey(keyData) // generic handling of this controls's hotkeys (upstream)
             || (!GitExtensionsControl.IsTextEditKey(keyData) // downstream (without keys for quick search and filter)
                 && ((DiffText.Visible && DiffText.ProcessHotkey(keyData))
-                    || (BlameControl.Visible && BlameControl.ProcessHotkey(keyData))));
+                    || (IsBlameVisible && _blameControl!.ProcessHotkey(keyData))));
     }
 
     internal void RegisterGitHostingPluginInBlameControl()
     {
-        BlameControl.ConfigureRepositoryHostPlugin(PluginRegistry.TryGetGitHosterForModule(Module));
+        _gitHostingPluginRegistered = true;
+        _blameControl?.ConfigureRepositoryHostPlugin(PluginRegistry.TryGetGitHosterForModule(Module));
+    }
+
+    private Blame.BlameControl GetOrCreateBlameControl()
+    {
+        if (_blameControl is not null)
+        {
+            return _blameControl;
+        }
+
+        Blame.BlameControl blameControl = new()
+        {
+            Dock = DockStyle.Fill,
+            Location = new Point(0, 0),
+            Margin = new Padding(0),
+            Name = "BlameControl",
+            Size = DiffSplitContainer.Panel2.ClientSize,
+            TabIndex = 1,
+            Visible = false,
+        };
+        blameControl.HideCommitInfo();
+
+        DiffSplitContainer.Panel2.Controls.Add(blameControl);
+
+        if (_nestedSplitterManager is not null)
+        {
+            blameControl.InitSplitterManager(_nestedSplitterManager);
+        }
+
+        if (_gitHostingPluginRegistered)
+        {
+            blameControl.ConfigureRepositoryHostPlugin(PluginRegistry.TryGetGitHosterForModule(Module));
+        }
+
+        _blameControl = blameControl;
+        return blameControl;
     }
 
     bool IRevisionGridFileUpdate.SelectFileInRevision(ObjectId commitId, RelativePath filename)
