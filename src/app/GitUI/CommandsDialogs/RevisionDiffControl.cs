@@ -16,7 +16,7 @@ public partial class RevisionDiffControl : GitModuleControl, IRevisionGridFileUp
     private IRevisionGridInfo? _revisionGridInfo;
     private IRevisionGridUpdate? _revisionGridUpdate;
     private Func<string>? _pathFilter;
-    private RevisionDiffControl? _revisionFileTree;
+    private Func<RevisionDiffControl>? _getRevisionFileTree;
     private readonly CancellationTokenSequence _viewChangesSequence = new();
     private readonly CancellationTokenSequence _setDiffSequence = new();
     private Action? _refreshGitStatus;
@@ -268,7 +268,7 @@ public partial class RevisionDiffControl : GitModuleControl, IRevisionGridFileUp
     ///  Gets whether this control is showing the file tree in contrast to showing diffs.
     /// </summary>
     // The RevisionDiff has a companion RevisionFileTree, but the latter has none.
-    private bool IsFileTreeMode => _revisionFileTree is null;
+    private bool IsFileTreeMode => _getRevisionFileTree is null;
 
     private async Task SetDiffsAsync(IReadOnlyList<GitRevision> revisions)
     {
@@ -328,11 +328,11 @@ public partial class RevisionDiffControl : GitModuleControl, IRevisionGridFileUp
         }
     }
 
-    public void Bind(IRevisionGridInfo revisionGridInfo, IRevisionGridUpdate revisionGridUpdate, RevisionDiffControl? revisionFileTree, Func<string>? pathFilter, Action? refreshGitStatus, bool requestBlame = false)
+    public void Bind(IRevisionGridInfo revisionGridInfo, IRevisionGridUpdate revisionGridUpdate, Func<RevisionDiffControl>? getRevisionFileTree, Func<string>? pathFilter, Action? refreshGitStatus, bool requestBlame = false)
     {
         _revisionGridInfo = revisionGridInfo;
         _revisionGridUpdate = revisionGridUpdate;
-        _revisionFileTree = revisionFileTree;
+        _getRevisionFileTree = getRevisionFileTree;
         _pathFilter = pathFilter;
         _refreshGitStatus = refreshGitStatus;
         DiffFiles.tsmiBlame.Checked = requestBlame;
@@ -665,12 +665,12 @@ public partial class RevisionDiffControl : GitModuleControl, IRevisionGridFileUp
     /// <param name="requestBlame">Request that Blame is shown in the FileTree</param>
     private void OpenInFileTreeTab(bool requestBlame)
     {
-        Validates.NotNull(_revisionFileTree);
+        Validates.NotNull(_getRevisionFileTree);
 
         RelativePath name = DiffFiles.SelectedFolder ?? RelativePath.From(DiffFiles.SelectedItems.First().Item.Name);
         int line = DiffText.Visible ? DiffText.CurrentFileLine : _blameControl?.CurrentFileLine ?? 0;
         Action focusView = () => (FindForm() as FormBrowse)?.ExecuteCommand(FormBrowse.Command.FocusFileTree);
-        _revisionFileTree.SelectFileOrFolder(focusView, name, line, requestBlame);
+        _getRevisionFileTree().SelectFileOrFolder(focusView, name, line, requestBlame);
     }
 
     public void SwitchFocus(bool alreadyContainedFocus)
@@ -723,6 +723,9 @@ public partial class RevisionDiffControl : GitModuleControl, IRevisionGridFileUp
             TabIndex = 1,
             Visible = false,
         };
+        blameControl.AdjustForDpiScaling();
+        blameControl.EnableRemoveWordHotkey();
+        blameControl.EnableProperWordBoundaries();
         blameControl.HideCommitInfo();
 
         DiffSplitContainer.Panel2.Controls.Add(blameControl);

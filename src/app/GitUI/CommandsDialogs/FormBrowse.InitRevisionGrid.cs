@@ -40,8 +40,16 @@ partial class FormBrowse
             if (!string.IsNullOrWhiteSpace(path))
             {
                 RelativePath relativePath = RelativePath.From(path);
-                revisionDiff.FallbackFollowedFile = relativePath;
-                fileTree.FallbackFollowedFile = relativePath;
+                _fallbackFollowedFile = relativePath;
+                if (_revisionDiff is not null)
+                {
+                    _revisionDiff.FallbackFollowedFile = relativePath;
+                }
+
+                if (_fileTree is not null)
+                {
+                    _fileTree.FallbackFollowedFile = relativePath;
+                }
             }
         };
 
@@ -87,15 +95,15 @@ partial class FormBrowse
 
         RevisionGrid.ToggledBetweenArtificialAndHeadCommits += (s, e) =>
         {
-            if (!revisionDiff.Visible)
+            if (_revisionDiff is not { Visible: true })
             {
                 CommitInfoTabControl.SelectedTab = DiffTabPage;
             }
 
-            if (revisionDiff.Visible)
+            if (_revisionDiff is { Visible: true })
             {
                 // force focus of file list
-                revisionDiff.SwitchFocus(alreadyContainedFocus: false);
+                _revisionDiff.SwitchFocus(alreadyContainedFocus: false);
             }
         };
 

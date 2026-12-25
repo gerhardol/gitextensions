@@ -73,9 +73,7 @@ partial class FormBrowse
         CommitInfoTabPage = new TabPage();
         RevisionInfo = new GitUI.CommitInfo.CommitInfo(_commitDataManager);
         TreeTabPage = new TabPage();
-        fileTree = new GitUI.CommandsDialogs.RevisionDiffControl();
         DiffTabPage = new TabPage();
-        revisionDiff = new GitUI.CommandsDialogs.RevisionDiffControl();
         GpgInfoTabPage = new TabPage();
         revisionGpgInfo1 = new GitUI.CommandsDialogs.RevisionGpgInfoControl();
         FilterToolTip = new ToolTip(components);
@@ -707,7 +705,6 @@ partial class FormBrowse
         // 
         // TreeTabPage
         // 
-        TreeTabPage.Controls.Add(fileTree);
         TreeTabPage.Location = new Point(1, 21);
         TreeTabPage.Margin = new Padding(0);
         TreeTabPage.Name = "TreeTabPage";
@@ -716,18 +713,8 @@ partial class FormBrowse
         TreeTabPage.Text = "File tree";
         TreeTabPage.UseVisualStyleBackColor = true;
         // 
-        // fileTree
-        // 
-        fileTree.Dock = DockStyle.Fill;
-        fileTree.Location = new Point(0, 0);
-        fileTree.Margin = new Padding(0);
-        fileTree.Name = "fileTree";
-        fileTree.Size = new Size(646, 264);
-        fileTree.TabIndex = 0;
-        // 
         // DiffTabPage
         // 
-        DiffTabPage.Controls.Add(revisionDiff);
         DiffTabPage.Location = new Point(1, 21);
         DiffTabPage.Margin = new Padding(0);
         DiffTabPage.Name = "DiffTabPage";
@@ -735,15 +722,6 @@ partial class FormBrowse
         DiffTabPage.TabIndex = 1;
         DiffTabPage.Text = "Diff";
         DiffTabPage.UseVisualStyleBackColor = true;
-        // 
-        // revisionDiff
-        // 
-        revisionDiff.Dock = DockStyle.Fill;
-        revisionDiff.Location = new Point(0, 0);
-        revisionDiff.Margin = new Padding(0);
-        revisionDiff.Name = "revisionDiff";
-        revisionDiff.Size = new Size(646, 264);
-        revisionDiff.TabIndex = 0;
         // 
         // GpgInfoTabPage
         // 
@@ -1477,8 +1455,6 @@ partial class FormBrowse
     private CommitInfo.CommitInfo RevisionInfo;
     private GitUI.LeftPanel.RepoObjectsTree repoObjectsTree;
     private ToolTip FilterToolTip;
-    private RevisionDiffControl fileTree;
-    private RevisionDiffControl revisionDiff;
     private ToolStripContainer toolPanel;
     private RevisionGpgInfoControl revisionGpgInfo1;
 
