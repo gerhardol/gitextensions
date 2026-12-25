@@ -120,7 +120,6 @@ public class ThemeLoaderTests
             .Which.Message.Should().Contain("InvalidColorName");
     }
 
-    [Ignore("ExCSS version >= 3 do not report parsing errors.")]
     [Test]
     public void Should_throw_When_css_syntax_error()
     {
@@ -131,6 +130,34 @@ public class ThemeLoaderTests
         loader.Invoking(l => LoadTheme(l))
             .Should().Throw<ThemeException>()
             .Which.Message.Should().Contain("Error parsing CSS");
+    }
+
+    [TestCase("#f00", 255, 0, 0)]
+    [TestCase("#00ff80", 0, 255, 128)]
+    [TestCase("rgb(10, 20, 30)", 10, 20, 30)]
+    [TestCase("hsl(0, 100%, 50%)", 255, 0, 0)]
+    [TestCase("red", 255, 0, 0)]
+    public void Should_parse_supported_css_color_formats(string cssColor, int r, int g, int b)
+    {
+        IThemeFileReader mockFileReader = CreateMockFileReader($".{KnownColor.Control} {{ color: {cssColor} }}");
+        IThemeCssUrlResolver mockCssUrlResolver = Substitute.For<IThemeCssUrlResolver>();
+        ThemeLoader loader = new(mockCssUrlResolver, mockFileReader);
+
+        Theme theme = LoadTheme(loader);
+
+        theme.GetColor(KnownColor.Control).ToArgb().Should().Be(Color.FromArgb(r, g, b).ToArgb());
+    }
+
+    [Test]
+    public void Should_allow_empty_graph_branch_color()
+    {
+        IThemeFileReader mockFileReader = CreateMockFileReader($".{AppColor.GraphBranch8} {{ }}");
+        IThemeCssUrlResolver mockCssUrlResolver = Substitute.For<IThemeCssUrlResolver>();
+        ThemeLoader loader = new(mockCssUrlResolver, mockFileReader);
+
+        Theme theme = LoadTheme(loader);
+
+        theme.GetColor(AppColor.GraphBranch8).Should().Be(Color.Empty);
     }
 
     [Test]
