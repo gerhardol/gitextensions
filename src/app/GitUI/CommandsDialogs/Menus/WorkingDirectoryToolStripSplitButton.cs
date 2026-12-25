@@ -24,10 +24,12 @@ internal sealed class WorkingDirectoryToolStripSplitButton : ToolStripSplitButto
         Right click starts the "Open repository" dialog.
         """);
 
-    private sealed class Implementation
+    private sealed class Implementation : IDisposable
     {
         // This is used as Tag in order to mark controls which are to be excluded from the filtering considerations.
         private static readonly object _excludeFromFilterMarker = new();
+
+        private readonly CancellationTokenSequence _refreshSequence = new();
 
         /// <summary>
         ///  Gets the current instance of the git module.
@@ -226,37 +228,70 @@ internal sealed class WorkingDirectoryToolStripSplitButton : ToolStripSplitButto
             // this caused issues like https://github.com/gitextensions/gitextensions/issues/4874.
             if (string.IsNullOrWhiteSpace(path))
             {
+                _refreshSequence.CancelCurrent();
                 button.Text = _noWorkingFolderText.Text;
                 return;
             }
 
-            IList<Repository> recentRepositoryHistory = ThreadHelper.JoinableTaskFactory.Run(
-                () => RepositoryHistoryManager.Locals.AddAsMostRecentAsync(path));
+            // Show the path right away and update recent repository history off the UI thread so startup does not block.
+            ApplyButtonText(graphicsForm, button, PathUtil.GetDisplayPath(path));
 
-            List<RecentRepoInfo> pinnedRepos = [];
-            using Graphics graphics = graphicsForm.CreateGraphics();
-            RecentRepoSplitter splitter = new()
+            CancellationToken cancellationToken = _refreshSequence.Next();
+            ThreadHelper.FileAndForget(async () =>
             {
-                MeasureFont = button.Font,
-            };
+                IList<Repository> recentRepositoryHistory = await RepositoryHistoryManager.Locals.AddAsMostRecentAsync(path).ConfigureAwait(false);
+                cancellationToken.ThrowIfCancellationRequested();
 
-            splitter.SplitRecentRepos(recentRepositoryHistory, pinnedRepos, pinnedRepos);
+                await graphicsForm.SwitchToMainThreadAsync(cancellationToken);
 
-            RecentRepoInfo? ri = pinnedRepos.Find(e => e.Repo.Path.Equals(path, StringComparison.InvariantCultureIgnoreCase));
+                if (graphicsForm.IsDisposed
+                    || button.IsDisposed
+                    || !string.Equals(Module.WorkingDir, path, StringComparison.OrdinalIgnoreCase))
+                {
+                    return;
+                }
 
-            button.Text = PathUtil.GetDisplayPath(ri?.Caption ?? path);
+                List<RecentRepoInfo> pinnedRepos = [];
+                RecentRepoSplitter splitter = new()
+                {
+                    MeasureFont = button.Font,
+                };
 
-            if (AppSettings.RecentReposComboMinWidth > 0)
+                splitter.SplitRecentRepos(recentRepositoryHistory, pinnedRepos, pinnedRepos);
+
+                RecentRepoInfo? ri = pinnedRepos.Find(e => e.Repo.Path.Equals(path, StringComparison.InvariantCultureIgnoreCase));
+
+                string displayText = PathUtil.GetDisplayPath(ri?.Caption ?? path);
+                if (!string.Equals(button.Text, displayText, StringComparison.Ordinal))
+                {
+                    ApplyButtonText(graphicsForm, button, displayText);
+                }
+            });
+
+            return;
+
+            static void ApplyButtonText(Form form, ToolStripSplitButton targetButton, string text)
             {
-                button.AutoSize = false;
-                float captionWidth = graphics.MeasureString(button.Text, button.Font).Width;
-                captionWidth = captionWidth + button.DropDownButtonWidth + 5;
-                button.Width = Math.Max(AppSettings.RecentReposComboMinWidth, (int)captionWidth);
+                targetButton.Text = text;
+
+                if (AppSettings.RecentReposComboMinWidth > 0)
+                {
+                    targetButton.AutoSize = false;
+                    using Graphics graphics = form.CreateGraphics();
+                    float captionWidth = graphics.MeasureString(targetButton.Text, targetButton.Font).Width;
+                    captionWidth = captionWidth + targetButton.DropDownButtonWidth + 5;
+                    targetButton.Width = Math.Max(AppSettings.RecentReposComboMinWidth, (int)captionWidth);
+                }
+                else
+                {
+                    targetButton.AutoSize = true;
+                }
             }
-            else
-            {
-                button.AutoSize = true;
-            }
+        }
+
+        public void Dispose()
+        {
+            _refreshSequence.Dispose();
         }
 
         internal void RefreshShortcutKeys(IEnumerable<HotkeyCommand>? hotkeys)
@@ -294,6 +329,16 @@ internal sealed class WorkingDirectoryToolStripSplitButton : ToolStripSplitButto
     {
         // If the component is not initialized, no point doing anything.
         _implementation?.RefreshContent(this);
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            _implementation?.Dispose();
+        }
+
+        base.Dispose(disposing);
     }
 
     public void RefreshShortcutKeys(IEnumerable<HotkeyCommand>? hotkeys)
