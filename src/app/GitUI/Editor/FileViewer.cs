@@ -878,7 +878,7 @@ public partial class FileViewer : GitModuleControl
         }
     }
 
-    public Task ClearAsync() => ViewTextAsync("", "");
+    public Task ClearAsync() => ViewTextAsync("", new EncodedText("", System.Text.Encoding.UTF8));
 
     public void Clear()
     {

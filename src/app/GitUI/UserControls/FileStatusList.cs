@@ -400,7 +400,10 @@ public sealed partial class FileStatusList : GitModuleControl
 
                 _flatList = sortType.ToString().EndsWith("Flat");
 
-                UpdateFileStatusListView(GitItemStatusesWithDescription, updateCausedByFilter: true);
+                if (GitItemStatusesWithDescription.Count > 0 || FileStatusListView.Nodes.Count > 0)
+                {
+                    UpdateFileStatusListView(GitItemStatusesWithDescription, updateCausedByFilter: true);
+                }
             })
             .Catch<DiffListSortType, Exception>(ex =>
             {
