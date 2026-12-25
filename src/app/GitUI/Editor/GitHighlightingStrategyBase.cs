@@ -1,4 +1,5 @@
 ﻿using GitExtensions.Extensibility.Git;
+using GitUI.Theming;
 using ICSharpCode.TextEditor.Document;
 
 namespace GitUI.Editor;
@@ -15,6 +16,7 @@ internal abstract class GitHighlightingStrategyBase : IHighlightingStrategy
 
     protected GitHighlightingStrategyBase(string name, IGitModule module)
     {
+        ThemeModule.EnsureEditorSettings();
         Name = name;
 
         // By default, comments start with '#'.

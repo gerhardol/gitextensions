@@ -1,4 +1,5 @@
 ﻿using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using GitCommands;
 using GitExtUtils.GitUI.Theming;
 using ICSharpCode.TextEditor.Document;
@@ -7,6 +8,8 @@ namespace GitUI.Theming;
 
 public static class ThemeModule
 {
+    private static bool _editorSettingsApplied;
+
     public static ThemeSettings Settings { get; private set; } = ThemeSettings.Default;
 
     private static ThemeRepository Repository { get; } = new();
@@ -15,11 +18,23 @@ public static class ThemeModule
     {
         Settings = LoadThemeSettings(Repository);
         Application.SetColorMode(Settings.Theme.SystemColorMode);
-        UpdateEditorSettings();
+        _editorSettingsApplied = false;
         ColorHelper.ThemeSettings = Settings;
         ThemeFix.ThemeSettings = Settings;
     }
 
+    internal static void EnsureEditorSettings()
+    {
+        if (_editorSettingsApplied)
+        {
+            return;
+        }
+
+        _editorSettingsApplied = true;
+        UpdateEditorSettings();
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
     private static void UpdateEditorSettings()
     {
         DefaultHighlightingStrategy strategy = HighlightingManager.Manager.DefaultHighlighting;

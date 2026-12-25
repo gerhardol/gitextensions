@@ -39,6 +39,7 @@ public partial class FileViewerInternal : GitModuleControl, IFileViewer
 
     public FileViewerInternal()
     {
+        ThemeModule.EnsureEditorSettings();
         InitializeComponent();
         InitializeComplete();
 
