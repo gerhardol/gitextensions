@@ -33,7 +33,7 @@ internal static class ContextMenuExtensions
             }
         }
 
-        menu.ResumeLayout();
+        menu.ResumeLayout(performLayout: menu.Visible);
     }
 
     /// <summary>Toggles the <paramref name="item"/>'s <see cref="ToolStripItem.Visible"/>

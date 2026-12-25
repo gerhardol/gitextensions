@@ -462,16 +462,24 @@ public sealed partial class RevisionGridControl : GitModuleControl, ICheckRefs, 
 
     private static void FillMenuFromMenuCommands(IEnumerable<MenuCommand> menuCommands, ToolStripDropDownItem targetItem)
     {
-        foreach (MenuCommand menuCommand in menuCommands)
+        targetItem.DropDown.SuspendLayout();
+        try
         {
-            ToolStripItem item = MenuCommand.CreateToolStripItem(menuCommand);
-
-            if (item is ToolStripMenuItem menuItem)
+            foreach (MenuCommand menuCommand in menuCommands)
             {
-                menuCommand.RegisterMenuItem(menuItem);
-            }
+                ToolStripItem item = MenuCommand.CreateToolStripItem(menuCommand);
 
-            targetItem.DropDownItems.Add(item);
+                if (item is ToolStripMenuItem menuItem)
+                {
+                    menuCommand.RegisterMenuItem(menuItem);
+                }
+
+                targetItem.DropDownItems.Add(item);
+            }
+        }
+        finally
+        {
+            targetItem.DropDown.ResumeLayout(performLayout: targetItem.DropDown.Visible);
         }
     }
 

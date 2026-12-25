@@ -58,6 +58,11 @@ public static class ComboBoxExtensions
 
     private static int GetPreferredDropDownWidth(ComboBox comboBox)
     {
+        if (comboBox.Items.Count == 0)
+        {
+            return 0;
+        }
+
         int calculatedWidth = 0;
         using Graphics graphics = comboBox.CreateGraphics();
 

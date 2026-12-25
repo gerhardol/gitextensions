@@ -47,8 +47,10 @@ public static class TextBoxWordBreakExtensions
         // underlying RichEdit control already breaks on punctuation and selects a line on
         // triple-click, so it needs none of this and that behavior must not be overridden.
         // DropDownList combo boxes have no editable text, so they are excluded as well.
+        // Masked inputs are skipped in the event handlers and on HandleCreated instead of here,
+        // because reading TextBox.PasswordChar before handle creation forces CreateHandle().
         foreach (Control textInput in control.FindDescendants()
-            .Where(c => (c is ComboBox { DropDownStyle: not ComboBoxStyle.DropDownList } || c is TextBoxBase and not RichTextBox) && !IsMasked(c)))
+            .Where(c => c is ComboBox { DropDownStyle: not ComboBoxStyle.DropDownList } || c is TextBoxBase and not RichTextBox))
         {
             // Detach first so it is safe to call this for both a form and a control it hosts
             // without handling the keystroke twice.
@@ -160,6 +162,11 @@ public static class TextBoxWordBreakExtensions
 
     private static void AttachTextBoxSelectionWindow(TextBoxBase textBox)
     {
+        if (IsMasked(textBox))
+        {
+            return;
+        }
+
         if (_textBoxSelectionWindows.TryGetValue(textBox, out SelectionObserverWindow? observer))
         {
             if (observer.Handle != textBox.Handle)

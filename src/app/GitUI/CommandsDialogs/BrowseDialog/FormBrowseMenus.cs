@@ -85,12 +85,22 @@ internal class FormBrowseMenus : ITranslate, IDisposable
     {
         Validates.NotNull(_toolbarsMenuItem);
 
-        foreach (ToolStrip toolStrip in toolStrips)
+        _toolStripContextMenu.SuspendLayout();
+        _toolbarsMenuItem.DropDown.SuspendLayout();
+        try
         {
-            DebugHelpers.Assert(!string.IsNullOrEmpty(toolStrip.Text), "Toolstrip must specify its name via Text property.");
+            foreach (ToolStrip toolStrip in toolStrips)
+            {
+                DebugHelpers.Assert(!string.IsNullOrEmpty(toolStrip.Text), "Toolstrip must specify its name via Text property.");
 
-            _toolStripContextMenu.Items.Add(CreateItem(toolStrip));
-            _toolbarsMenuItem.DropDownItems.Add(CreateItem(toolStrip));
+                _toolStripContextMenu.Items.Add(CreateItem(toolStrip));
+                _toolbarsMenuItem.DropDownItems.Add(CreateItem(toolStrip));
+            }
+        }
+        finally
+        {
+            _toolStripContextMenu.ResumeLayout(performLayout: _toolStripContextMenu.Visible);
+            _toolbarsMenuItem.DropDown.ResumeLayout(performLayout: _toolbarsMenuItem.DropDown.Visible);
         }
 
         static ToolStripItem CreateItem(ToolStrip senderToolStrip)
@@ -126,6 +136,7 @@ internal class FormBrowseMenus : ITranslate, IDisposable
     {
         const string toolbarSettingsPrefix = "formbrowse_toolbar_visibility_";
         string? currentGroup = null;
+        senderToolStrip.SuspendLayout();
         toolStripItem.DropDown.SuspendLayout();
         foreach (ToolStripItem toolbarItem in senderToolStrip.Items)
         {
@@ -192,7 +203,8 @@ internal class FormBrowseMenus : ITranslate, IDisposable
         }
 
         AdaptSeparatorsVisibility(senderToolStrip);
-        toolStripItem.DropDown.ResumeLayout();
+        senderToolStrip.ResumeLayout();
+        toolStripItem.DropDown.ResumeLayout(performLayout: toolStripItem.DropDown.Visible);
 
         return;
 
