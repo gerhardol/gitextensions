@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Xml;
 using GitCommands.Git;
 using GitCommands.Settings;
 using GitExtensions.Extensibility;
@@ -795,9 +796,80 @@ public static partial class AppSettings
         get => GetString("CustomGenericRemoteNames", string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries);
     }
 
+    private static bool? _isPortable;
+
     // There is a bug in .NET/.NET Designer that fails to execute Properties.Settings.Default call.
     // Return false whilst we're in the designer.
-    public static bool IsPortable() => !IsDesignMode && Properties.Settings.Default.IsPortable;
+    // Read IsPortable directly from the app config file instead of initializing System.Configuration
+    // and ApplicationSettingsBase (~30 ms at startup) for a single boolean setting.
+    public static bool IsPortable()
+    {
+        if (IsDesignMode)
+        {
+            return false;
+        }
+
+        return _isPortable ??= ReadIsPortableFromConfig();
+
+        static bool ReadIsPortableFromConfig()
+        {
+            string? configPath = AppContext.GetData("APP_CONFIG_FILE") as string;
+            if (string.IsNullOrEmpty(configPath) || !File.Exists(configPath))
+            {
+                string exePath = GetGitExtensionsFullPath();
+                string dllConfigPath = Path.ChangeExtension(exePath, ".dll.config");
+                if (File.Exists(dllConfigPath))
+                {
+                    configPath = dllConfigPath;
+                }
+                else
+                {
+                    string exeConfigPath = exePath + ".config";
+                    if (File.Exists(exeConfigPath))
+                    {
+                        configPath = exeConfigPath;
+                    }
+                    else
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            try
+            {
+                using XmlReader reader = XmlReader.Create(configPath);
+                while (reader.Read())
+                {
+                    if (reader.NodeType == XmlNodeType.Element
+                        && reader.Name == "setting"
+                        && string.Equals(reader.GetAttribute("name"), "IsPortable", StringComparison.Ordinal))
+                    {
+                        while (reader.Read())
+                        {
+                            if (reader.NodeType == XmlNodeType.Element && reader.Name == "value")
+                            {
+                                return bool.TryParse(reader.ReadElementContentAsString().Trim(), out bool result) && result;
+                            }
+
+                            if (reader.NodeType == XmlNodeType.EndElement && reader.Name == "setting")
+                            {
+                                break;
+                            }
+                        }
+
+                        break;
+                    }
+                }
+            }
+            catch
+            {
+                // Fall back to non-portable on unreadable/malformed config
+            }
+
+            return false;
+        }
+    }
 
     private static IEnumerable<(string name, string? value)> GetSettingsFromRegistry()
     {
