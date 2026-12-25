@@ -230,6 +230,7 @@ public sealed partial class FormBrowse : GitModuleForm, IBrowseRepo
     private Dashboard? _dashboard;
     private bool _isFileHistoryMode;
     private bool _fileBlameHistoryLeftPanelStartupState;
+    private bool _jumpListCreationScheduled;
 
     private TabPage? _consoleTabPage;
     private OutputHistoryControllerBase? _outputHistoryController;
@@ -579,19 +580,35 @@ public sealed partial class FormBrowse : GitModuleForm, IBrowseRepo
 
     protected override void OnActivated(EventArgs e)
     {
-        // wait for windows to really be displayed, which isn't necessarily the case in OnLoad()
-        if (_windowsJumpListManager.NeedsJumpListCreation)
+        // Wait for window to really be displayed, and defer Shell COM JumpList work past activation so it does not block startup painting.
+        if (_windowsJumpListManager.NeedsJumpListCreation && !_jumpListCreationScheduled)
         {
-            _windowsJumpListManager.CreateJumpList(
-                Handle,
-                new WindowsThumbnailToolbarButtons(
-                    new WindowsThumbnailToolbarButton(toolStripButtonCommit.Text!, toolStripButtonCommit.Image!, CommitToolStripMenuItemClick),
-                    new WindowsThumbnailToolbarButton(toolStripButtonPush.Text!, toolStripButtonPush.Image!, PushToolStripMenuItemClick),
-                    new WindowsThumbnailToolbarButton(toolStripButtonPull.Text!, toolStripButtonPull.Image!, PullToolStripMenuItemClick),
-                    new WindowsThumbnailToolbarButton(_closeAll.Text, Images.DeleteFile, (s, e) => NativeMethods.PostMessageW(NativeMethods.HWND_BROADCAST, _closeAllMessage))));
-        }
+            _jumpListCreationScheduled = true;
+            BeginInvoke(() =>
+            {
+                if (IsDisposed || !IsHandleCreated)
+                {
+                    return;
+                }
 
-        _windowsJumpListManager.EnableThumbnailToolbar(_dashboard?.Visible is not true && Module.IsValidGitWorkingDir());
+                if (_windowsJumpListManager.NeedsJumpListCreation)
+                {
+                    _windowsJumpListManager.CreateJumpList(
+                        Handle,
+                        new WindowsThumbnailToolbarButtons(
+                            new WindowsThumbnailToolbarButton(toolStripButtonCommit.Text!, toolStripButtonCommit.Image!, CommitToolStripMenuItemClick),
+                            new WindowsThumbnailToolbarButton(toolStripButtonPush.Text!, toolStripButtonPush.Image!, PushToolStripMenuItemClick),
+                            new WindowsThumbnailToolbarButton(toolStripButtonPull.Text!, toolStripButtonPull.Image!, PullToolStripMenuItemClick),
+                            new WindowsThumbnailToolbarButton(_closeAll.Text, Images.DeleteFile, (s, e) => NativeMethods.PostMessageW(NativeMethods.HWND_BROADCAST, _closeAllMessage))));
+                }
+
+                _windowsJumpListManager.EnableThumbnailToolbar(_dashboard?.Visible is not true && Module.IsValidGitWorkingDir());
+            });
+        }
+        else
+        {
+            _windowsJumpListManager.EnableThumbnailToolbar(_dashboard?.Visible is not true && Module.IsValidGitWorkingDir());
+        }
 
         this.InvokeAndForget(OnActivate);
         base.OnActivated(e);

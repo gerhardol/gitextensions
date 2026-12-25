@@ -166,17 +166,21 @@ public sealed class WindowsJumpListManager : IWindowsJumpListManager
             return;
         }
 
+        string? recentRepoAddToRecent = _deferredAddToRecent;
+        _deferredAddToRecent = null;
+
         SafeInvoke(() =>
         {
-            UpdateJumpList();
+            if (recentRepoAddToRecent is null)
+            {
+                UpdateJumpList();
+            }
 
             CreateTaskbarButtons(windowHandle, buttons);
         }, nameof(CreateJumpList));
 
-        if (ToolbarButtonsCreated && _deferredAddToRecent is not null)
+        if (ToolbarButtonsCreated && recentRepoAddToRecent is not null)
         {
-            string recentRepoAddToRecent = _deferredAddToRecent;
-            _deferredAddToRecent = null;
             AddToRecent(recentRepoAddToRecent);
         }
 
