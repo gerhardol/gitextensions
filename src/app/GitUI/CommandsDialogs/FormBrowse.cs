@@ -557,6 +557,9 @@ public sealed partial class FormBrowse : GitModuleForm, IBrowseRepo
 
             await Task.Delay(millisecondsDelay: 100);
             UICommands.GetRequiredService<IRepositoryHistoryUIService>().TriggerBranchNameCacheUpdate(onlyIfEmpty: true);
+
+            // Schedule outside _loadOperations so closing the form or opening Settings never waits on the pre-warm delay.
+            ThreadHelper.FileAndForget(PreWarmDiffTabsAsync);
         });
 
         return;
@@ -567,6 +570,40 @@ public sealed partial class FormBrowse : GitModuleForm, IBrowseRepo
             await this.SwitchToMainThreadAsync();
             RegisterPlugins();
             UpdateRepositoryHostsMenu();
+        }
+
+        async Task PreWarmDiffTabsAsync()
+        {
+            const int preWarmInitialDelayMs = 500;
+            const int preWarmBetweenTabsDelayMs = 100;
+
+            await Task.Delay(preWarmInitialDelayMs).ConfigureAwait(false);
+            if (IsDisposed || Disposing)
+            {
+                return;
+            }
+
+            await this.SwitchToMainThreadAsync();
+            if (IsDisposed || Disposing || !IsHandleCreated)
+            {
+                return;
+            }
+
+            _ = GetOrCreateRevisionDiff();
+
+            await Task.Delay(preWarmBetweenTabsDelayMs).ConfigureAwait(false);
+            if (IsDisposed || Disposing)
+            {
+                return;
+            }
+
+            await this.SwitchToMainThreadAsync();
+            if (IsDisposed || Disposing || !IsHandleCreated)
+            {
+                return;
+            }
+
+            _ = GetOrCreateFileTree();
         }
 
         void UpdateRepositoryHostsMenu()
@@ -874,6 +911,8 @@ public sealed partial class FormBrowse : GitModuleForm, IBrowseRepo
         toolPanel.LeftToolStripPanelVisible = true;
         toolPanel.RightToolStripPanelVisible = true;
         toolPanel.ResumeLayout();
+
+        _splitterManager.RestorePendingSplitters();
 
         DiagnosticsClient.TrackPageView("Revision graph");
     }
@@ -1652,11 +1691,15 @@ public sealed partial class FormBrowse : GitModuleForm, IBrowseRepo
         if (CommitInfoTabControl.SelectedTab == DiffTabPage)
         {
             // workaround to avoid focusing the "filter files" combobox
-            GetOrCreateRevisionDiff().SwitchFocus(alreadyContainedFocus: false);
+            RevisionDiffControl diffControl = GetOrCreateRevisionDiff();
+            _splitterManager.RestorePendingSplitters();
+            diffControl.SwitchFocus(alreadyContainedFocus: false);
         }
         else if (CommitInfoTabControl.SelectedTab == TreeTabPage)
         {
-            GetOrCreateFileTree().SwitchFocus(alreadyContainedFocus: false);
+            RevisionDiffControl treeControl = GetOrCreateFileTree();
+            _splitterManager.RestorePendingSplitters();
+            treeControl.SwitchFocus(alreadyContainedFocus: false);
         }
     }
 
@@ -3045,30 +3088,30 @@ public sealed partial class FormBrowse : GitModuleForm, IBrowseRepo
             return _revisionDiff;
         }
 
-        RevisionDiffControl control = CreateDiffTabControl("revisionDiff", DiffTabPage, static (c, form) =>
-            c.Bind(revisionGridInfo: form.RevisionGrid, revisionGridUpdate: form.RevisionGrid, getRevisionFileTree: form.GetOrCreateFileTree, () => form.RevisionGrid.CurrentFilter.PathFilter, form.RefreshGitStatusMonitor));
-
-        _revisionDiff = control;
-
-        if (_splittersInitialized)
+        return CreateDiffTabControl("revisionDiff", DiffTabPage, static (control, form) =>
         {
-            control.InitSplitterManager(_splitterManager);
+            form._revisionDiff = control;
+            control.Bind(revisionGridInfo: form.RevisionGrid, revisionGridUpdate: form.RevisionGrid, getRevisionFileTree: form.GetOrCreateFileTree, () => form.RevisionGrid.CurrentFilter.PathFilter, form.RefreshGitStatusMonitor);
+            form.DiffTabPage.Controls.Add(control);
 
-            bool showOutputHistoryPanel = AppSettings.OutputHistoryPanelVisible && !AppSettings.ShowOutputHistoryAsTab;
-            control.LeftSplitContainer.Panel2Collapsed = !showOutputHistoryPanel;
-        }
+            if (form._splittersInitialized)
+            {
+                control.InitSplitterManager(form._splitterManager);
 
-        if (_outputHistoryController is OutputHistoryPanelController panelController)
-        {
-            panelController.AttachDiffSplitters(control.LeftSplitContainer, control.HorizontalSplitter);
-        }
+                bool showOutputHistoryPanel = AppSettings.OutputHistoryPanelVisible && !AppSettings.ShowOutputHistoryAsTab;
+                control.LeftSplitContainer.Panel2Collapsed = !showOutputHistoryPanel;
+            }
 
-        if (_gitHostingPluginsRegistered)
-        {
-            control.RegisterGitHostingPluginInBlameControl();
-        }
+            if (form._outputHistoryController is OutputHistoryPanelController panelController)
+            {
+                panelController.AttachDiffSplitters(control.LeftSplitContainer, control.HorizontalSplitter);
+            }
 
-        return control;
+            if (form._gitHostingPluginsRegistered)
+            {
+                control.RegisterGitHostingPluginInBlameControl();
+            }
+        });
     }
 
     private RevisionDiffControl GetOrCreateFileTree()
@@ -3078,26 +3121,27 @@ public sealed partial class FormBrowse : GitModuleForm, IBrowseRepo
             return _fileTree;
         }
 
-        RevisionDiffControl control = CreateDiffTabControl("fileTree", TreeTabPage, static (c, form) =>
-            c.Bind(revisionGridInfo: form.RevisionGrid, revisionGridUpdate: form.RevisionGrid, getRevisionFileTree: null, () => form.RevisionGrid.CurrentFilter.PathFilter, form.RefreshGitStatusMonitor, requestBlame: form._isFileHistoryMode));
-
-        _fileTree = control;
-
-        if (_splittersInitialized)
+        return CreateDiffTabControl("fileTree", TreeTabPage, static (control, form) =>
         {
-            control.InitSplitterManager(_splitterManager);
-        }
+            form._fileTree = control;
+            control.Bind(revisionGridInfo: form.RevisionGrid, revisionGridUpdate: form.RevisionGrid, getRevisionFileTree: null, () => form.RevisionGrid.CurrentFilter.PathFilter, form.RefreshGitStatusMonitor, requestBlame: form._isFileHistoryMode);
+            form.TreeTabPage.Controls.Add(control);
 
-        if (_gitHostingPluginsRegistered)
-        {
-            control.RegisterGitHostingPluginInBlameControl();
-        }
+            if (form._splittersInitialized)
+            {
+                control.InitSplitterManager(form._splitterManager);
+            }
 
-        return control;
+            if (form._gitHostingPluginsRegistered)
+            {
+                control.RegisterGitHostingPluginInBlameControl();
+            }
+        });
     }
 
-    private RevisionDiffControl CreateDiffTabControl(string name, TabPage tabPage, Action<RevisionDiffControl, FormBrowse> bind)
+    private RevisionDiffControl CreateDiffTabControl(string name, TabPage tabPage, Action<RevisionDiffControl, FormBrowse> configure)
     {
+        tabPage.SuspendLayout();
         RevisionDiffControl control = new()
         {
             Dock = DockStyle.Fill,
@@ -3107,25 +3151,33 @@ public sealed partial class FormBrowse : GitModuleForm, IBrowseRepo
             Size = tabPage.ClientSize,
             TabIndex = 0,
         };
-
-        if (_fallbackFollowedFile is not null)
+        control.SuspendLayout();
+        try
         {
-            control.FallbackFollowedFile = _fallbackFollowedFile;
+            if (_fallbackFollowedFile is not null)
+            {
+                control.FallbackFollowedFile = _fallbackFollowedFile;
+            }
+
+            control.AdjustForDpiScaling();
+            control.EnableRemoveWordHotkey();
+            control.EnableProperWordBoundaries();
+
+            foreach (Control descendant in control.FindDescendants())
+            {
+                descendant.AllowDrop = true;
+                descendant.DragEnter += FormBrowse_DragEnter;
+                descendant.DragDrop += FormBrowse_DragDrop;
+            }
+
+            configure(control, this);
+        }
+        finally
+        {
+            control.ResumeLayout(performLayout: tabPage.Visible);
+            tabPage.ResumeLayout(performLayout: tabPage.Visible);
         }
 
-        control.AdjustForDpiScaling();
-        control.EnableRemoveWordHotkey();
-        control.EnableProperWordBoundaries();
-
-        foreach (Control descendant in control.FindDescendants())
-        {
-            descendant.AllowDrop = true;
-            descendant.DragEnter += FormBrowse_DragEnter;
-            descendant.DragDrop += FormBrowse_DragDrop;
-        }
-
-        bind(control, this);
-        tabPage.Controls.Add(control);
         return control;
     }
 
