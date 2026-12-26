@@ -24,12 +24,8 @@ public static class ThemeFix
             .ForEach(SetupToolStrip);
         container.DescendantsToFix<DataGridView>()
             .ForEach(SetupDataGridView);
-        container.DescendantsToFix<LinkLabel>()
-            .ForEach(SetupLinkLabel);
         container.DescendantsToFix<TabControl>()
             .ForEach(SetupTabControl);
-        container.DescendantsToFix<Button>()
-            .ForEach(SetupButton);
     }
 
     private static IEnumerable<TControl> DescendantsToFix<TControl>(this Control c)
@@ -55,54 +51,18 @@ public static class ThemeFix
         }
     }
 
-    private static void SetupLinkLabel(this LinkLabel label)
-    {
-        // e.g. FormAbout
-        // Use the parent control's BackColor when the label's own BackColor is empty (inherited).
-        Color effectiveBackColor = label.BackColor.IsEmpty ? label.Parent?.BackColor ?? SystemColors.Control : label.BackColor;
-        label.LinkColor = label.LinkColor.AdaptForeColor(effectiveBackColor);
-        label.VisitedLinkColor = label.VisitedLinkColor.AdaptForeColor(effectiveBackColor);
-        label.ActiveLinkColor = label.ActiveLinkColor.AdaptForeColor(effectiveBackColor);
-    }
-
     private static void SetupToolStripStatusLabel(this ToolStripLabel label)
     {
         // e.g. FormCommit
-        // Use the owning strip's BackColor when the label's own BackColor is empty (inherited).
-        Color effectiveBackColor = label.BackColor.IsEmpty ? label.Owner?.BackColor ?? SystemColors.Control : label.BackColor;
-        label.LinkColor = label.LinkColor.AdaptForeColor(effectiveBackColor);
-        label.VisitedLinkColor = label.VisitedLinkColor.AdaptForeColor(effectiveBackColor);
-        label.ActiveLinkColor = label.ActiveLinkColor.AdaptForeColor(effectiveBackColor);
-    }
-
-    private static void SetupButton(this Button button)
-    {
-        // e.g. reset another branch where force is required
-        // FlatStyle.Standard cannot set button color.
-        if (Application.IsDarkModeEnabled && button.FlatStyle == FlatStyle.Standard)
-        {
-            button.FlatStyle = FlatStyle.Flat;
-        }
+        label.LinkColor = Color.FromArgb(0x66B2FF);
     }
 
     private static void SetupTabControl(TabControl tabControl)
     {
         // e.g. FormBrowse tabs
         // The tabs have mostly the same color, hard to see the active tab otherwise
+        // TODO remove this override?
         new TabControlRenderer(tabControl).Setup();
-
-        tabControl.TabPages.OfType<TabPage>()
-            .ForEach(SetupTabPage);
-    }
-
-    private static void SetupTabPage(TabPage page)
-    {
-        // e.g. FormPush
-        // upper part is not painted correctly
-        if (page.BackColor.IsKnownColor)
-        {
-            page.TouchBackColor();
-        }
     }
 
     private static void SetupDataGridView(DataGridView view)
@@ -110,11 +70,6 @@ public static class ThemeFix
         // e.g. Settings - RevisionLinks
         // still light color header (but this workaround is not perfect)
         view.EnableHeadersVisualStyles = false;
-    }
-
-    private static void TouchBackColor(this Control c)
-    {
-        c.BackColor = c.BackColor;
     }
 
     private static bool TryAddToWeakTable(IWin32Window element, ConditionalWeakTable<IWin32Window, IWin32Window> weakTable)
